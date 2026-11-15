@@ -1,0 +1,1168 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import {
+  Shield,
+  Plus,
+  Calendar,
+  Clock,
+  MapPin,
+  DollarSign,
+  Users,
+  Edit2,
+  Trash2,
+  LogOut,
+  Upload,
+  AlertCircle,
+  Building,
+  ArrowLeft,
+  Filter,
+  CheckCircle2,
+  Tag,
+  Search,
+  GraduationCap,
+  Sparkles,
+  Info,
+  Ticket,
+  CheckSquare,
+  Square,
+  QrCode
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import { BackendEvent, Club, EventStatus, AVAILABLE_CATEGORIES, AVAILABLE_TAGS } from '../types';
+import { Badge } from '../components/common/Badge';
+import { Modal } from '../components/common/Modal';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { AttendanceCheckInModal } from '../components/attendance/AttendanceCheckInModal';
+
+export const AdminDashboard: React.FC = () => {
+  const { currentUser, logoutUser } = useAuth();
+  const navigate = useNavigate();
+
+  const [events, setEvents] = useState<BackendEvent[]>([]);
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  // Status Filter: 'ALL' | EventStatus
+  const [statusFilter, setStatusFilter] = useState<'ALL' | EventStatus>('ALL');
+
+  // Requirement 4: Search option in Admin Dashboard
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Create Event Form state
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<string>(AVAILABLE_CATEGORIES[0]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('10:00 AM');
+  const [venue, setVenue] = useState('');
+  const [registrationFee, setRegistrationFee] = useState('0');
+  const [registrationDeadline, setRegistrationDeadline] = useState('');
+  const [capacity, setCapacity] = useState('100');
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+
+  // Edit Event Form state
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<BackendEvent | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCategory, setEditCategory] = useState<string>(AVAILABLE_CATEGORIES[0]);
+  const [editTags, setEditTags] = useState<string[]>([]);
+  const [editDate, setEditDate] = useState('');
+  const [editTime, setEditTime] = useState('');
+  const [editVenue, setEditVenue] = useState('');
+  const [editRegistrationFee, setEditRegistrationFee] = useState('0');
+  const [editRegistrationDeadline, setEditRegistrationDeadline] = useState('');
+  const [editCapacity, setEditCapacity] = useState('100');
+  // Requirement 2: Status cannot be set to PUBLISHED by club admin
+  const [editStatus, setEditStatus] = useState<EventStatus>('DRAFT');
+
+  // Registration feedback modal / state (Requirement 4)
+  const [registrationNotice, setRegistrationNotice] = useState<string | null>(null);
+  const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+
+  const [formLoading, setFormLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [allEvents, allClubs] = await Promise.all([
+        api.getAllEvents(),
+        api.getAllClubs()
+      ]);
+      setClubs(allClubs);
+
+      // Find the club this user is an admin of
+      const userClub = allClubs.find(
+        (c) =>
+          (c.admin && currentUser?.email && c.admin.toLowerCase() === currentUser.email.toLowerCase()) ||
+          (currentUser?.clubId && c.id === currentUser.clubId)
+      );
+
+      if (userClub) {
+        const clubEvents = allEvents.filter((e) => e.clubId === userClub.id);
+        setEvents(clubEvents.length > 0 ? clubEvents : allEvents.filter((e) => e.clubId === userClub.id));
+      } else if (currentUser?.clubId) {
+        const clubEvents = allEvents.filter((e) => e.clubId === currentUser.clubId);
+        setEvents(clubEvents);
+      } else {
+        setEvents(allEvents);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser?.role === 'ADMIN') {
+      loadData();
+    }
+  }, [currentUser]);
+
+  // Route Guard check
+  if (!currentUser || currentUser.role !== 'ADMIN') {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-6 text-center">
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 mb-4 border border-rose-200 dark:border-rose-900">
+          <Shield className="w-10 h-10" />
+        </div>
+        <h2 className="text-xl font-bold mb-2">Club Moderator Access Restricted</h2>
+        <p className="text-xs text-slate-500 max-w-sm mb-6 leading-relaxed">
+          You must be logged in as an authorized Club Administrator to access this dashboard.
+        </p>
+        <Link
+          to="/"
+          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md inline-flex items-center gap-1.5"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Return to Login Portal</span>
+        </Link>
+      </div>
+    );
+  }
+
+  // Requirement 1: Resolve which club this student/admin manages
+  const myClub = clubs.find(
+    (c) =>
+      (c.admin && currentUser.email && c.admin.toLowerCase() === currentUser.email.toLowerCase()) ||
+      (currentUser.clubId && c.id === currentUser.clubId)
+  ) || (clubs.length > 0 ? clubs[0] : null);
+
+  // Helper to format ISO date to YYYY-MM-DD for date inputs
+  const toDateInputValue = (isoStr?: string | null) => {
+    if (!isoStr) return '';
+    try {
+      return new Date(isoStr).toISOString().split('T')[0];
+    } catch {
+      return '';
+    }
+  };
+
+  // Helper to toggle tags with checkboxes (Requirement 1)
+  const toggleCreateTag = (tag: string) => {
+    if (selectedTags.includes(tag)) {
+      setSelectedTags(selectedTags.filter((t) => t !== tag));
+    } else {
+      setSelectedTags([...selectedTags, tag]);
+    }
+  };
+
+  const toggleEditTag = (tag: string) => {
+    if (editTags.includes(tag)) {
+      setEditTags(editTags.filter((t) => t !== tag));
+    } else {
+      setEditTags([...editTags, tag]);
+    }
+  };
+
+  // Requirement 3: When creating event, hosting club is locked to myClub (No dropdown)
+  const handleOpenCreate = () => {
+    setTitle('');
+    setDescription('');
+    setCategory(AVAILABLE_CATEGORIES[0]);
+    setSelectedTags([]);
+    setDate('');
+    setTime('10:00 AM');
+    setVenue('');
+    setRegistrationFee('0');
+    setRegistrationDeadline('');
+    setCapacity('100');
+    setBannerFile(null);
+    setErrorMsg(null);
+    setIsCreateOpen(true);
+  };
+
+  const handleSubmitCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      setErrorMsg('Event Title is required.');
+      return;
+    }
+    const targetClubId = myClub?.id || currentUser.clubId;
+    if (!targetClubId) {
+      setErrorMsg('No associated club found for this administrator account.');
+      return;
+    }
+    setFormLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('title', title.trim());
+      formData.append('description', description.trim());
+      // Requirement 1: Category & Tags
+      formData.append('category', category);
+      selectedTags.forEach((t) => formData.append('tags', t));
+      formData.append('tags', JSON.stringify(selectedTags));
+
+      formData.append('date', date || new Date().toISOString().split('T')[0]);
+      formData.append('time', time);
+      formData.append('venue', venue);
+      formData.append('registrationFee', registrationFee);
+      formData.append('registrationDeadline', registrationDeadline || new Date(Date.now() + 7 * 86400000).toISOString());
+      formData.append('capacity', capacity);
+      // Requirement 3: Hosting club locked to myClub
+      formData.append('clubId', targetClubId);
+      if (bannerFile) {
+        formData.append('bannerImage', bannerFile);
+      }
+
+      const newEvent = await api.createEvent(formData);
+      setEvents([newEvent, ...events]);
+      setIsCreateOpen(false);
+      setSuccessMsg(`Event "${newEvent.title}" submitted as Draft for Super Admin approval!`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create event';
+      setErrorMsg(msg);
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  // Requirement 2 & 3: Open Edit Event (no club dropdown, and status PUBLISH restricted)
+  const handleOpenEdit = (evt: BackendEvent) => {
+    setSelectedEvent(evt);
+    setEditTitle(evt.title || '');
+    setEditDescription(evt.description || '');
+    setEditCategory(evt.category || AVAILABLE_CATEGORIES[0]);
+    setEditTags(Array.isArray(evt.tags) ? evt.tags : []);
+    setEditDate(toDateInputValue(evt.date));
+    setEditTime(evt.time || '10:00 AM');
+    setEditVenue(evt.venue || '');
+    setEditRegistrationFee(String(evt.registrationFee ?? '0'));
+    setEditRegistrationDeadline(toDateInputValue(evt.registrationDeadline));
+    setEditCapacity(String(evt.capacity ?? '100'));
+    setEditStatus(evt.status || 'DRAFT');
+    setErrorMsg(null);
+    setIsEditOpen(true);
+  };
+
+  const handleSubmitEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvent) return;
+    if (!editTitle.trim()) {
+      setErrorMsg('Event Title cannot be empty.');
+      return;
+    }
+
+    // Requirement 2: Admin cannot set status to PUBLISHED!
+    let finalStatus = editStatus;
+    if (finalStatus === 'PUBLISHED' && selectedEvent.status !== 'PUBLISHED') {
+      setErrorMsg('Club Admins cannot publish events. Only the Super Admin can approve and publish.');
+      return;
+    }
+
+    setFormLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const updated = await api.updateEvent(selectedEvent.id, {
+        title: editTitle.trim(),
+        description: editDescription.trim(),
+        category: editCategory,
+        tags: editTags,
+        date: editDate ? new Date(editDate).toISOString() : undefined,
+        time: editTime.trim(),
+        venue: editVenue.trim(),
+        registrationFee: parseFloat(editRegistrationFee) || 0,
+        registrationDeadline: editRegistrationDeadline ? new Date(editRegistrationDeadline).toISOString() : undefined,
+        capacity: parseInt(editCapacity) || 0,
+        status: finalStatus,
+        // Requirement 3: hosting club remains locked to the club
+        clubId: selectedEvent.clubId || myClub?.id,
+      });
+
+      setEvents(events.map((e) => (e.id === updated.id ? updated : e)));
+      setIsEditOpen(false);
+      setSuccessMsg(`Event "${updated.title}" updated successfully!`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update event';
+      setErrorMsg(msg);
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  // Delete Event
+  const handleDeleteEvent = async (id: string) => {
+    if (!window.confirm('Are you sure you want to delete this event?')) return;
+    try {
+      await api.deleteEvent(id);
+      setEvents(events.filter((e) => e.id !== id));
+      setSuccessMsg('Event deleted successfully.');
+      setTimeout(() => setSuccessMsg(null), 3000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Requirement 4: Registration button click handler
+  const handleRegistrationClick = (evt: BackendEvent) => {
+    setRegistrationNotice(`Registration requested for "${evt.title}". Registration workflow is ready for configuration.`);
+    setTimeout(() => setRegistrationNotice(null), 4000);
+  };
+
+  // Requirement 4: Filter events by Status & Search Query (including category & tags)
+  const filteredEvents = events.filter((evt) => {
+    const matchesStatus = statusFilter === 'ALL' || evt.status === statusFilter;
+    const query = searchQuery.toLowerCase();
+    const matchesSearch =
+      evt.title.toLowerCase().includes(query) ||
+      (evt.venue && evt.venue.toLowerCase().includes(query)) ||
+      (evt.description && evt.description.toLowerCase().includes(query)) ||
+      (evt.category && evt.category.toLowerCase().includes(query)) ||
+      (evt.tags && evt.tags.some((t) => t.toLowerCase().includes(query)));
+    return matchesStatus && matchesSearch;
+  });
+
+  // Calculate status counts for filter badges
+  const draftCount = events.filter((e) => e.status === 'DRAFT').length;
+  const publishedCount = events.filter((e) => e.status === 'PUBLISHED').length;
+  const completedCount = events.filter((e) => e.status === 'COMPLETED').length;
+  const cancelledCount = events.filter((e) => e.status === 'CANCELLED').length;
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8">
+      {/* Top Header */}
+      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-zinc-800">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase">
+              Club Moderator Dashboard
+            </span>
+          </div>
+          <h1 className="text-xl font-bold tracking-tight">
+            Welcome, {currentUser.name}
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+            Moderator Account: {currentUser.email}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsAttendanceModalOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-indigo-500/50 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
+          >
+            <QrCode className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Scan Attendance</span>
+          </button>
+          <button
+            onClick={handleOpenCreate}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Event</span>
+          </button>
+          <Link
+            to="/"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs transition-colors font-medium"
+          >
+            Student Portal
+          </Link>
+          <button
+            onClick={() => { logoutUser(); navigate('/'); }}
+            className="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+            title="Sign Out"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {successMsg && (
+        <div className="max-w-6xl mx-auto mt-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {registrationNotice && (
+        <div className="max-w-6xl mx-auto mt-4 p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-800 dark:text-indigo-300 flex items-center gap-2 animate-in fade-in">
+          <Ticket className="w-4 h-4 flex-shrink-0 text-indigo-600" />
+          <span>{registrationNotice}</span>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* REQUIREMENT 1: CLUB AFFILIATION & DETAILS CARD                  */}
+      {/* ============================================================== */}
+      <div className="max-w-6xl mx-auto mt-6">
+        <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 shadow-sm relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl -z-10 pointer-events-none" />
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            {/* Left: Club Logo & Basic Details */}
+            <div className="flex items-start sm:items-center gap-4">
+              {myClub?.profileImage ? (
+                <img
+                  src={myClub.profileImage}
+                  alt={myClub.name}
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-indigo-500/20 shadow-md flex-shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl sm:text-2xl shadow-md flex-shrink-0">
+                  {myClub ? myClub.name.slice(0, 2).toUpperCase() : 'EF'}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 uppercase">
+                    Admin Affiliation
+                  </span>
+                  <span className="text-xs text-slate-400 font-mono">
+                    Moderator: <strong className="text-slate-800 dark:text-zinc-200">{currentUser.name}</strong>
+                  </span>
+                </div>
+
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-100">
+                  {myClub ? myClub.name : 'University Club Organization'}
+                </h2>
+
+                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-2xl leading-relaxed">
+                  {myClub?.description || 'Official student organization authorized for event planning and campus activities.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Right: Moderator Profile & Club Metrics */}
+            <div className="flex flex-wrap items-center gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800 text-xs font-mono">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800 space-y-1">
+                <span className="text-[10px] uppercase text-slate-400 block font-semibold">
+                  STUDENT PROFILE
+                </span>
+                <p className="font-semibold text-slate-900 dark:text-zinc-100">
+                  ID: {currentUser.studentId || 'N/A'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Dept: {currentUser.department || 'General'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 text-center min-w-[90px]">
+                <span className="text-[10px] uppercase text-indigo-600 dark:text-indigo-400 font-semibold block">
+                  EVENTS
+                </span>
+                <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300">
+                  {events.length}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/40 text-center min-w-[90px]">
+                <span className="text-[10px] uppercase text-amber-600 dark:text-amber-400 font-semibold block">
+                  PENDING
+                </span>
+                <span className="text-lg font-bold text-amber-700 dark:text-amber-300">
+                  {draftCount}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Events Area */}
+      <div className="max-w-6xl mx-auto mt-8 space-y-6">
+        {/* Controls: Search and Status Filters (Requirement 4: Event Search) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Status Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/60 dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
+            <button
+              onClick={() => setStatusFilter('ALL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                statusFilter === 'ALL'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              <span>All Events</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-zinc-700 font-mono">
+                {events.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setStatusFilter('DRAFT')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                statusFilter === 'DRAFT'
+                  ? 'bg-white dark:bg-zinc-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              <span>Draft</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-mono">
+                {draftCount}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setStatusFilter('PUBLISHED')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                statusFilter === 'PUBLISHED'
+                  ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              <span>Published</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-mono">
+                {publishedCount}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setStatusFilter('COMPLETED')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                statusFilter === 'COMPLETED'
+                  ? 'bg-white dark:bg-zinc-800 text-blue-600 dark:text-blue-400 shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              <span>Completed</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-mono">
+                {completedCount}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setStatusFilter('CANCELLED')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                statusFilter === 'CANCELLED'
+                  ? 'bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-sm'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              <span>Cancelled</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-mono">
+                {cancelledCount}
+              </span>
+            </button>
+          </div>
+
+          {/* Requirement 4: Search Input */}
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by title, venue, tag, category..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Events Grid */}
+        {loading ? (
+          <LoadingSpinner message="Loading events..." />
+        ) : filteredEvents.length === 0 ? (
+          <div className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-xs text-slate-400">
+            {events.length === 0
+              ? 'No events created yet. Click "Create Event" to post your first club event.'
+              : 'No events match your current filter or search criteria.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredEvents.map((evt) => (
+              <div
+                key={evt.id}
+                className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
+              >
+                <div>
+                  {evt.bannerImage ? (
+                    <img
+                      src={evt.bannerImage}
+                      alt={evt.title}
+                      className="w-full h-36 object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-36 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center font-bold text-slate-400 text-xs">
+                      No Banner Uploaded
+                    </div>
+                  )}
+
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Badge status={evt.status} size="sm" />
+                      <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                        {Number(evt.registrationFee) === 0 ? 'FREE' : `$${evt.registrationFee}`}
+                      </span>
+                    </div>
+
+                    {/* Requirement 1: Category & Tags Display */}
+                    <div className="space-y-1 pt-1">
+                      {evt.category && (
+                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
+                          {evt.category}
+                        </span>
+                      )}
+
+                      {evt.tags && evt.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {evt.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono"
+                            >
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 line-clamp-1">
+                      {evt.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2">
+                      {evt.description || 'No description provided.'}
+                    </p>
+
+                    <div className="text-xs text-slate-500 font-mono space-y-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{new Date(evt.date).toLocaleDateString()} • {evt.time}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                        <span className="truncate">{evt.venue || 'TBA'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Capacity: {evt.capacity} participants</span>
+                      </div>
+                    </div>
+
+                    {/* Requirement 3: Explicit Registration Deadline display on event card */}
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-mono flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Reg. Deadline:</span>
+                      </span>
+                      <strong>
+                        {evt.registrationDeadline ? new Date(evt.registrationDeadline).toLocaleDateString() : 'Open'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Event Card Management Actions (Edit & Delete only - Admins do not register for events) */}
+                <div className="p-3.5 border-t border-slate-100 dark:border-zinc-800 mt-2 flex items-center justify-end gap-2">
+                  <button
+                    onClick={() => handleOpenEdit(evt)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors text-xs flex items-center gap-1.5 font-medium"
+                    title="Edit Event Details"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    onClick={() => handleDeleteEvent(evt.id)}
+                    className="p-1.5 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/50 transition-colors text-xs flex items-center gap-1 font-medium"
+                    title="Delete Event"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ============================================================== */}
+      {/* CREATE EVENT MODAL                                             */}
+      {/* (Requirement 1: Category + Tags checkboxes)                    */}
+      {/* (Requirement 3: hosting club locked, no dropdown)              */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title="Create New Club Event"
+        subtitle="Fill in the event details to announce a new activity"
+        maxWidth="xl"
+      >
+        <form onSubmit={handleSubmitCreate} className="space-y-3.5">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Requirement 1 & 3: HOSTING CLUB IS FIXED (NO DROPDOWN BOX) */}
+          <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/60 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-mono">
+              <span className="text-slate-500 dark:text-zinc-400 font-semibold uppercase">HOSTING ORGANIZATION</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                Verified Club Admin
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              <Building className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>{myClub ? myClub.name : 'Your Assigned Club'}</span>
+            </div>
+            <p className="text-[10px] text-slate-500 font-mono">
+              Appointed Moderator Account: {currentUser.name} ({currentUser.email}). Events will be created under this club.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT TITLE *
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Annual Intra-University Coding Fest"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* Requirement 1: Category */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CATEGORY
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            >
+              {AVAILABLE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Requirement 1: Tags with Checkboxes */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT TAGS (CHECKBOX SELECTION)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/60 max-h-36 overflow-y-auto">
+              {AVAILABLE_TAGS.map((tag) => {
+                const checked = selectedTags.includes(tag);
+                return (
+                  <label
+                    key={tag}
+                    onClick={() => toggleCreateTag(tag)}
+                    className={`flex items-center gap-2 p-1.5 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+                      checked
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                        : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                    )}
+                    <span className="truncate">{tag}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              DESCRIPTION
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Detailed description of the event..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                DATE
+              </label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                TIME
+              </label>
+              <input
+                type="text"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                placeholder="10:00 AM"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              VENUE / LOCATION
+            </label>
+            <input
+              type="text"
+              value={venue}
+              onChange={(e) => setVenue(e.target.value)}
+              placeholder="e.g. Auditorium Hall B"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                FEE ($)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={registrationFee}
+                onChange={(e) => setRegistrationFee(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                CAPACITY
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              REGISTRATION DEADLINE
+            </label>
+            <input
+              type="date"
+              value={registrationDeadline}
+              onChange={(e) => setRegistrationDeadline(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT BANNER IMAGE
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setBannerFile(e.target.files?.[0] || null)}
+              className="w-full text-xs font-mono text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:bg-indigo-50 file:text-indigo-600 dark:file:bg-indigo-950 dark:file:text-indigo-400"
+            />
+          </div>
+
+          {/* Requirement 2: Publication approval note */}
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-700 dark:text-amber-400 flex items-center gap-2">
+            <Info className="w-4 h-4 flex-shrink-0" />
+            <span>Submitted events are saved as <strong>DRAFT</strong>. Publication requires approval from the Super Admin.</span>
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(false)}
+              className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={formLoading}
+              className="px-5 py-2 text-xs rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+            >
+              {formLoading ? 'Submitting...' : 'Submit Event for Review'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* EDIT EVENT MODAL                                               */}
+      {/* (Requirement 1: Category + Tags checkboxes)                    */}
+      {/* (Requirement 2: Status cannot be set to PUBLISHED by admin)    */}
+      {/* (Requirement 3: Hosting club has NO dropdown box)              */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title="Update Event Details"
+        subtitle={`Modify information for "${selectedEvent?.title}"`}
+        maxWidth="xl"
+      >
+        <form onSubmit={handleSubmitEdit} className="space-y-3.5">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* Requirement 3: HOSTING CLUB FIXED (NO DROPDOWN BOX) */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              HOSTING CLUB
+            </label>
+            <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-800/80 text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+              <Building className="w-4 h-4 text-indigo-500" />
+              <span>{myClub ? myClub.name : 'Your Moderated Club'}</span>
+            </div>
+          </div>
+
+          {/* 1. Title */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT TITLE *
+            </label>
+            <input
+              type="text"
+              required
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* Requirement 1: Category */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CATEGORY
+            </label>
+            <select
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            >
+              {AVAILABLE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Requirement 1: Tags with Checkboxes */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT TAGS (CHECKBOX SELECTION)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/60 max-h-36 overflow-y-auto">
+              {AVAILABLE_TAGS.map((tag) => {
+                const checked = editTags.includes(tag);
+                return (
+                  <label
+                    key={tag}
+                    onClick={() => toggleEditTag(tag)}
+                    className={`flex items-center gap-2 p-1.5 rounded-lg text-xs cursor-pointer select-none transition-colors ${
+                      checked
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                        : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="w-3.5 h-3.5 text-indigo-600 flex-shrink-0" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                    )}
+                    <span className="truncate">{tag}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. Description */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT DESCRIPTION
+            </label>
+            <textarea
+              rows={3}
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* 3. Date & Time */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                EVENT DATE
+              </label>
+              <input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                EVENT TIME
+              </label>
+              <input
+                type="text"
+                value={editTime}
+                onChange={(e) => setEditTime(e.target.value)}
+                placeholder="10:00 AM"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* 4. Venue */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              VENUE / LOCATION
+            </label>
+            <input
+              type="text"
+              value={editVenue}
+              onChange={(e) => setEditVenue(e.target.value)}
+              placeholder="e.g. Auditorium Hall B"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* 5. Fee & Capacity */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                REGISTRATION FEE ($)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editRegistrationFee}
+                onChange={(e) => setEditRegistrationFee(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                CAPACITY (STUDENTS)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={editCapacity}
+                onChange={(e) => setEditCapacity(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* 6. Registration Deadline */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              REGISTRATION DEADLINE
+            </label>
+            <input
+              type="date"
+              value={editRegistrationDeadline}
+              onChange={(e) => setEditRegistrationDeadline(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* 7. Requirement 2: EVENT STATUS DROPDOWN (NO PUBLISHED OPTION) */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              EVENT STATUS
+            </label>
+            <select
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value as EventStatus)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none font-medium"
+            >
+              <option value="DRAFT">DRAFT (Under Review / Draft)</option>
+              {selectedEvent?.status === 'PUBLISHED' && (
+                <option value="PUBLISHED" disabled>
+                  PUBLISHED (Currently Live — Only Super Admin can publish)
+                </option>
+              )}
+              <option value="COMPLETED">COMPLETED (Event Concluded)</option>
+              <option value="CANCELLED">CANCELLED (Event Called Off)</option>
+            </select>
+            <p className="text-[10px] text-amber-600 dark:text-amber-400 font-mono mt-1">
+              Only the Super Admin has authority to set status to PUBLISHED.
+            </p>
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsEditOpen(false)}
+              className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={formLoading}
+              className="px-5 py-2 text-xs rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+            >
+              {formLoading ? 'Saving...' : 'Save All Changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Attendance Check-in Scanner Modal */}
+      <AttendanceCheckInModal
+        isOpen={isAttendanceModalOpen}
+        onClose={() => setIsAttendanceModalOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default AdminDashboard;

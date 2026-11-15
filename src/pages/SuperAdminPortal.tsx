@@ -1,0 +1,1771 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Shield,
+  Flame,
+  Plus,
+  Search,
+  CheckCircle2,
+  Calendar,
+  Clock,
+  MapPin,
+  Trash2,
+  Edit2,
+  UserCheck,
+  Building,
+  LogOut,
+  Upload,
+  AlertCircle,
+  Eye,
+  ArrowRight,
+  Mail,
+  Lock,
+  Sparkles,
+  ChevronRight,
+  Filter,
+  DollarSign,
+  Users,
+  Ticket,
+  GraduationCap,
+  Phone
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import { Club, BackendEvent, EventStatus, UserWithDetails } from '../types';
+import { Badge } from '../components/common/Badge';
+import { Modal } from '../components/common/Modal';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
+
+export const SuperAdminPortal: React.FC = () => {
+  const { superAdmin, loginSuperAdmin, logoutSuperAdmin } = useAuth();
+
+  // Login form state (shown when superAdmin === null)
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Active View Tab: 'clubs' | 'events' | 'students' | 'admins'
+  const [activeTab, setActiveTab] = useState<'clubs' | 'events' | 'students' | 'admins'>('clubs');
+
+  // Dashboard Data state
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [events, setEvents] = useState<BackendEvent[]>([]);
+  const [studentsList, setStudentsList] = useState<UserWithDetails[]>([]);
+  const [adminsList, setAdminsList] = useState<UserWithDetails[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Search & Filter state
+  const [clubSearchQuery, setClubSearchQuery] = useState('');
+  const [eventSearchQuery, setEventSearchQuery] = useState('');
+  const [studentSearchQuery, setStudentSearchQuery] = useState('');
+  const [adminSearchQuery, setAdminSearchQuery] = useState('');
+  const [eventStatusFilter, setEventStatusFilter] = useState<'ALL' | EventStatus>('ALL');
+
+  // Selected Club Details Modal (Triggered by clicking any club card)
+  const [selectedClub, setSelectedClub] = useState<Club | null>(null);
+
+  // Create Club Modal state (Requirement 1: Admin assign field during create)
+  const [isCreateClubOpen, setIsCreateClubOpen] = useState(false);
+  const [newClubName, setNewClubName] = useState('');
+  const [newClubDescription, setNewClubDescription] = useState('');
+  const [newClubAdminEmail, setNewClubAdminEmail] = useState('');
+  const [newClubImageFile, setNewClubImageFile] = useState<File | null>(null);
+  const [createClubError, setCreateClubError] = useState<string | null>(null);
+
+  // Edit Club Modal state (Requirement 1: Admin assign field during edit)
+  const [isEditClubOpen, setIsEditClubOpen] = useState(false);
+  const [editClubName, setEditClubName] = useState('');
+  const [editClubDescription, setEditClubDescription] = useState('');
+  const [editClubAdmin, setEditClubAdmin] = useState('');
+
+  // Quick Assign Admin Modal state
+  const [isAssignAdminOpen, setIsAssignAdminOpen] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [assignSuccess, setAssignSuccess] = useState<string | null>(null);
+
+  // Student details modal state (Requirement 1: Click student name to view modal)
+  const [selectedStudentForModal, setSelectedStudentForModal] = useState<UserWithDetails | null>(null);
+
+  // Notification feedback
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [formSubmitting, setFormSubmitting] = useState(false);
+
+  const loadDashboardData = async () => {
+    setLoading(true);
+    try {
+      const [allClubs, allEvents, allStudents, allAdmins] = await Promise.all([
+        api.getAllClubs(),
+        api.getAllEvents(),
+        api.getAllStudents().catch(() => []),
+        api.getAllAdmins().catch(() => [])
+      ]);
+      setClubs(allClubs);
+      setEvents(allEvents);
+      setStudentsList(allStudents);
+      setAdminsList(allAdmins);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (superAdmin) {
+      loadDashboardData();
+    }
+  }, [superAdmin]);
+
+  // Handle Super Admin Login
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail.trim() || !loginPassword) {
+      setLoginError('Email and Password are required.');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError(null);
+
+    const res = await loginSuperAdmin(loginEmail, loginPassword);
+    setLoginLoading(false);
+
+    if (!res.success) {
+      setLoginError(res.message || 'Login failed.');
+    }
+  };
+
+  // 1. IF NOT LOGGED IN AS SUPER ADMIN: SHOW LOGIN PAGE
+  if (!superAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          {/* Header */}
+          <div className="text-center mb-6">
+            <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-3 shadow-xl shadow-indigo-600/30">
+              <Shield className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Event<span className="text-indigo-600 dark:text-indigo-400">Flow</span>
+            </h1>
+            <p className="text-xs font-mono uppercase text-slate-500 dark:text-zinc-400 mt-1">
+              Super Admin Management Portal
+            </p>
+          </div>
+
+          {/* Login Card */}
+          <div className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+            <h2 className="text-base font-semibold mb-1">
+              Institutional Administration Sign In
+            </h2>
+            <p className="text-xs text-slate-500 mb-6">
+              Enter your credentials to manage university clubs, administrators, and events.
+            </p>
+
+            {loginError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  EMAIL ADDRESS
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="admin@eventflow.edu"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  PASSWORD
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="password"
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/25 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <span>{loginLoading ? 'Authenticating...' : 'Sign In as Super Admin'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </form>
+
+            <div className="mt-6 pt-6 border-t border-slate-100 dark:border-zinc-800 text-center">
+              <button
+                type="button"
+                onClick={() => { setLoginEmail('admin@eventflow.edu'); setLoginPassword('Admin@2026'); }}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 font-mono font-medium"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Auto-fill Demo Credentials
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. LOGGED IN AS SUPER ADMIN: SHOW SUPER ADMIN DASHBOARD
+  const filteredClubs = clubs.filter((c) =>
+    c.name.toLowerCase().includes(clubSearchQuery.toLowerCase()) ||
+    (c.description && c.description.toLowerCase().includes(clubSearchQuery.toLowerCase())) ||
+    (c.admin && c.admin.toLowerCase().includes(clubSearchQuery.toLowerCase()))
+  );
+
+  // Events filtered for selected club
+  const clubSpecificEvents = selectedClub
+    ? events.filter((e) => e.clubId === selectedClub.id)
+    : [];
+
+  // Filtered Events for the "Events" Tab (Requirement 3 & 4)
+  const filteredEventsList = events.filter((evt) => {
+    const matchesStatus = eventStatusFilter === 'ALL' || evt.status === eventStatusFilter;
+    const query = eventSearchQuery.toLowerCase();
+    const club = clubs.find((c) => c.id === evt.clubId);
+    const clubName = club ? club.name.toLowerCase() : '';
+    const matchesSearch =
+      evt.title.toLowerCase().includes(query) ||
+      (evt.venue && evt.venue.toLowerCase().includes(query)) ||
+      (evt.description && evt.description.toLowerCase().includes(query)) ||
+      clubName.includes(query);
+    return matchesStatus && matchesSearch;
+  });
+
+  // Event counts for filter badges
+  const draftEventsCount = events.filter((e) => e.status === 'DRAFT').length;
+  const publishedEventsCount = events.filter((e) => e.status === 'PUBLISHED').length;
+  const completedEventsCount = events.filter((e) => e.status === 'COMPLETED').length;
+  const cancelledEventsCount = events.filter((e) => e.status === 'CANCELLED').length;
+
+  // Helper to find club name by clubId
+  const getClubName = (clubId: string) => {
+    const found = clubs.find((c) => c.id === clubId);
+    return found ? found.name : 'Unknown Club';
+  };
+
+  // Filtered Students List (Requirement 2: Normal users only)
+  const filteredStudents = studentsList.filter((s) => {
+    const q = studentSearchQuery.toLowerCase();
+    return (
+      s.name.toLowerCase().includes(q) ||
+      s.email.toLowerCase().includes(q) ||
+      (s.studentId && s.studentId.toLowerCase().includes(q)) ||
+      (s.department && s.department.toLowerCase().includes(q)) ||
+      (s.preference?.department && s.preference.department.toLowerCase().includes(q))
+    );
+  });
+
+  // Filtered Admins List (Requirement 2: Admin list with assigned club)
+  const filteredAdmins = adminsList.filter((a) => {
+    const q = adminSearchQuery.toLowerCase();
+    const clubName = (a.club?.name || getClubName(a.clubId || '')).toLowerCase();
+    return (
+      a.name.toLowerCase().includes(q) ||
+      a.email.toLowerCase().includes(q) ||
+      (a.department && a.department.toLowerCase().includes(q)) ||
+      clubName.includes(q)
+    );
+  });
+
+  // Handle Search Clubs
+  const handleSearchClubs = async (query: string) => {
+    setClubSearchQuery(query);
+    if (!query.trim()) {
+      loadDashboardData();
+      return;
+    }
+    try {
+      const results = await api.searchClubs(query.trim());
+      setClubs(results);
+    } catch {
+      // client filter fallback
+    }
+  };
+
+  // 1. Create Club with Admin Assign Field (Requirement 1: Email must be signed up, appointment email sent)
+  const handleCreateClubSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newClubName.trim()) {
+      setCreateClubError('Club name is required.');
+      return;
+    }
+    if (!newClubAdminEmail.trim()) {
+      setCreateClubError('Administrator email is required. The moderator must be already signed up in Event Flow.');
+      return;
+    }
+
+    setFormSubmitting(true);
+    setCreateClubError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('name', newClubName.trim());
+      if (newClubDescription.trim()) {
+        formData.append('description', newClubDescription.trim());
+      }
+      formData.append('admin', newClubAdminEmail.trim().toLowerCase());
+      if (newClubImageFile) {
+        formData.append('profileImage', newClubImageFile);
+      }
+
+      const created = await api.createClub(formData);
+
+      await loadDashboardData();
+      setIsCreateClubOpen(false);
+      setNewClubName('');
+      setNewClubDescription('');
+      setNewClubAdminEmail('');
+      setNewClubImageFile(null);
+      setCreateClubError(null);
+      setActionMessage(`Club "${created.name}" created successfully and appointment notification dispatched!`);
+      setTimeout(() => setActionMessage(null), 4000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error creating club';
+      setCreateClubError(msg);
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
+  // Open Edit Club Modal with Admin field pre-filled
+  const handleOpenEditClub = (club: Club) => {
+    setEditClubName(club.name);
+    setEditClubDescription(club.description || '');
+    setEditClubAdmin(club.admin || '');
+    setIsEditClubOpen(true);
+  };
+
+  // 2. Edit Club with Admin Assign Field (Requirement 1)
+  const handleEditClubSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClub || !editClubName.trim()) return;
+    setFormSubmitting(true);
+    try {
+      const updated = await api.updateClub(selectedClub.id, {
+        name: editClubName.trim(),
+        description: editClubDescription.trim(),
+        admin: editClubAdmin.trim().toLowerCase(),
+      });
+      setClubs(clubs.map((c) => (c.id === updated.id ? updated : c)));
+      setSelectedClub(updated);
+      setIsEditClubOpen(false);
+      setActionMessage(`Club "${updated.name}" updated successfully!`);
+      setTimeout(() => setActionMessage(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating club';
+      alert(msg);
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
+  // Quick Assign Admin Modal
+  const handleOpenAssignAdmin = (club: Club) => {
+    setAdminEmailInput(club.admin || '');
+    setAssignSuccess(null);
+    setIsAssignAdminOpen(true);
+  };
+
+  const handleAssignAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClub || !adminEmailInput.trim()) return;
+    setFormSubmitting(true);
+    try {
+      const cleanEmail = adminEmailInput.trim().toLowerCase();
+      const updated = await api.updateClub(selectedClub.id, {
+        admin: cleanEmail,
+      });
+      setClubs(clubs.map((c) => (c.id === updated.id ? updated : c)));
+      setSelectedClub(updated);
+      setAssignSuccess(`Assigned ${cleanEmail} as Club Administrator successfully!`);
+      setTimeout(() => {
+        setIsAssignAdminOpen(false);
+        setAssignSuccess(null);
+      }, 2000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error assigning administrator';
+      alert(msg);
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
+  // Delete Club
+  const handleDeleteClub = async (clubId: string) => {
+    if (!window.confirm('Are you sure you want to delete this club organization?')) return;
+    try {
+      await api.deleteClub(clubId);
+      setClubs(clubs.filter((c) => c.id !== clubId));
+      setSelectedClub(null);
+      setActionMessage('Club deleted successfully.');
+      setTimeout(() => setActionMessage(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting club';
+      alert(msg);
+    }
+  };
+
+  // Approve & Publish Event
+  const handleApproveEvent = async (event: BackendEvent) => {
+    try {
+      const updated = await api.updateEvent(event.id, {
+        status: 'PUBLISHED',
+      });
+      setEvents(events.map((e) => (e.id === updated.id ? updated : e)));
+      setActionMessage(`Event "${event.title}" has been approved and published!`);
+      setTimeout(() => setActionMessage(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error approving event';
+      alert(msg);
+    }
+  };
+
+  // Update Event Status from Super Admin table/card
+  const handleQuickStatusChange = async (eventId: string, newStatus: EventStatus) => {
+    try {
+      const updated = await api.updateEvent(eventId, { status: newStatus });
+      setEvents(events.map((e) => (e.id === updated.id ? updated : e)));
+      setActionMessage(`Event status updated to ${newStatus}.`);
+      setTimeout(() => setActionMessage(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error updating status';
+      alert(msg);
+    }
+  };
+
+  // Delete Event
+  const handleDeleteEvent = async (eventId: string) => {
+    if (!window.confirm('Are you sure you want to delete this event?')) return;
+    try {
+      await api.deleteEvent(eventId);
+      setEvents(events.filter((e) => e.id !== eventId));
+      setActionMessage('Event deleted successfully.');
+      setTimeout(() => setActionMessage(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error deleting event';
+      alert(msg);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8">
+      {/* Top Header */}
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-zinc-800">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
+              University Registrar Console
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Super Admin Dashboard
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+            Institution-wide governance: Clubs Directory, Administrator Assignment, and Events Management.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsCreateClubOpen(true)}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create New Club</span>
+          </button>
+          <button
+            onClick={logoutSuperAdmin}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs flex items-center gap-1.5 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {actionMessage && (
+        <div className="max-w-7xl mx-auto mt-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+          <span>{actionMessage}</span>
+        </div>
+      )}
+
+      {/* Main Navigation Tabs: Clubs vs Events (Requirement 3: events namer akta option add koro) */}
+      <div className="max-w-7xl mx-auto mt-6">
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+          <button
+            onClick={() => setActiveTab('clubs')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'clubs'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Building className="w-4 h-4" />
+            <span>Clubs Directory</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+              activeTab === 'clubs' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            }`}>
+              {clubs.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('events')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'events'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>All University Events</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+              activeTab === 'events' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            }`}>
+              {events.length}
+            </span>
+          </button>
+
+          {/* Requirement 2: (i) student list dekha jabe (normal user only) */}
+          <button
+            onClick={() => setActiveTab('students')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'students'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <GraduationCap className="w-4 h-4" />
+            <span>Registered Students</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+              activeTab === 'students' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            }`}>
+              {studentsList.length}
+            </span>
+          </button>
+
+          {/* Requirement 2: (ii) admin list (admin der name and club dekha jabe) */}
+          <button
+            onClick={() => setActiveTab('admins')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              activeTab === 'admins'
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Club Administrators</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+              activeTab === 'admins' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            }`}>
+              {adminsList.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* ============================================================== */}
+      {/* TAB 1: CLUBS DIRECTORY VIEW                                   */}
+      {/* ============================================================== */}
+      {activeTab === 'clubs' && (
+        <div className="max-w-7xl mx-auto mt-6 space-y-6">
+          {/* Search Bar & Overview Stats */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="relative w-full sm:w-96">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={clubSearchQuery}
+                onChange={(e) => handleSearchClubs(e.target.value)}
+                placeholder="Search clubs by name or admin email..."
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-3 text-xs font-mono text-slate-500">
+              <span>Total Clubs: <strong className="text-slate-900 dark:text-zinc-100">{clubs.length}</strong></span>
+              <span>•</span>
+              <span>Pending Event Approvals: <strong className="text-amber-600 dark:text-amber-400">{draftEventsCount}</strong></span>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold flex items-center gap-2">
+                <Building className="w-4 h-4 text-indigo-600" />
+                University Clubs Directory ({filteredClubs.length})
+              </h2>
+              <span className="text-[11px] font-mono text-slate-400">
+                Click any club card to inspect details, events, and manage administrators
+              </span>
+            </div>
+
+            {loading ? (
+              <LoadingSpinner message="Loading clubs..." />
+            ) : filteredClubs.length === 0 ? (
+              <div className="p-8 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+                No clubs found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {filteredClubs.map((club) => {
+                  const clubEventsCount = events.filter((e) => e.clubId === club.id).length;
+                  return (
+                    <div
+                      key={club.id}
+                      onClick={() => setSelectedClub(club)}
+                      className="group bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between"
+                    >
+                      <div>
+                        {/* Profile Image Banner */}
+                        <div className="h-32 w-full bg-slate-100 dark:bg-zinc-800 relative overflow-hidden">
+                          {club.profileImage ? (
+                            <img
+                              src={club.profileImage}
+                              alt={club.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-indigo-950/30 flex items-center justify-center font-bold text-indigo-400 text-lg font-mono">
+                              {club.name.slice(0, 3).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                          <span className="absolute bottom-2.5 left-3 text-[10px] font-medium text-white/90 bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                            University Club
+                          </span>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-5 space-y-2.5">
+                          <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {club.name}
+                          </h3>
+
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                            {club.description || 'No description provided.'}
+                          </p>
+
+                          {/* Assigned Admin badge */}
+                          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800/80 text-xs">
+                            <span className="text-[10px] font-mono uppercase text-slate-400 block mb-0.5">
+                              ASSIGNED ADMINISTRATOR
+                            </span>
+                            {club.admin ? (
+                              <span className="font-mono text-indigo-600 dark:text-indigo-400 font-semibold truncate block">
+                                {club.admin}
+                              </span>
+                            ) : (
+                              <span className="text-amber-600 dark:text-amber-400 font-mono italic">
+                                Unassigned (Click to assign)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="px-5 py-3 border-t border-slate-100 dark:border-zinc-800/80 bg-slate-50/50 dark:bg-zinc-900/40 flex items-center justify-between text-xs font-mono text-slate-500">
+                        <span>{clubEventsCount} Event{clubEventsCount !== 1 ? 's' : ''} Created</span>
+                        <span className="flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium">
+                          View Details <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 2: ALL UNIVERSITY EVENTS VIEW WITH STATUS FILTERS           */}
+      {/* (Requirement 3: events namer akta option add koro, seikhane click korle sob events dekha jabe and DRAFT, COMPLETED etc filter kora jabe) */}
+      {/* ============================================================== */}
+      {activeTab === 'events' && (
+        <div className="max-w-7xl mx-auto mt-6 space-y-6">
+          {/* Controls: Search and Status Filters */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Status Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/60 dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800">
+              <button
+                onClick={() => setEventStatusFilter('ALL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                  eventStatusFilter === 'ALL'
+                    ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                }`}
+              >
+                <span>All Events</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-zinc-700 font-mono">
+                  {events.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setEventStatusFilter('DRAFT')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                  eventStatusFilter === 'DRAFT'
+                    ? 'bg-white dark:bg-zinc-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                }`}
+              >
+                <span>Draft</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-mono">
+                  {draftEventsCount}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setEventStatusFilter('PUBLISHED')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                  eventStatusFilter === 'PUBLISHED'
+                    ? 'bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                }`}
+              >
+                <span>Published</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-mono">
+                  {publishedEventsCount}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setEventStatusFilter('COMPLETED')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                  eventStatusFilter === 'COMPLETED'
+                    ? 'bg-white dark:bg-zinc-800 text-blue-600 dark:text-blue-400 shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                }`}
+              >
+                <span>Completed</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-mono">
+                  {completedEventsCount}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setEventStatusFilter('CANCELLED')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                  eventStatusFilter === 'CANCELLED'
+                    ? 'bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-sm'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                }`}
+              >
+                <span>Cancelled</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-mono">
+                  {cancelledEventsCount}
+                </span>
+              </button>
+            </div>
+
+            {/* Event Search Input */}
+            <div className="w-full md:w-72">
+              <input
+                type="text"
+                value={eventSearchQuery}
+                onChange={(e) => setEventSearchQuery(e.target.value)}
+                placeholder="Search events by title or venue..."
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Events Grid */}
+          {filteredEventsList.length === 0 ? (
+            <div className="p-12 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+              No events found matching the selected filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredEventsList.map((evt) => (
+                <div
+                  key={evt.id}
+                  className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
+                >
+                  <div>
+                    {evt.bannerImage ? (
+                      <img
+                        src={evt.bannerImage}
+                        alt={evt.title}
+                        className="w-full h-36 object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-36 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center font-bold text-slate-400 text-xs">
+                        No Banner Uploaded
+                      </div>
+                    )}
+
+                    <div className="p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Badge status={evt.status} size="sm" />
+                        <span className="text-[11px] font-mono text-slate-500 font-semibold">
+                          {Number(evt.registrationFee) === 0 ? 'FREE' : `$${evt.registrationFee}`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
+                          {getClubName(evt.clubId)}
+                        </span>
+                        {evt.category && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
+                            {evt.category}
+                          </span>
+                        )}
+                      </div>
+
+                      {evt.tags && evt.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {evt.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono"
+                            >
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 line-clamp-1">
+                        {evt.title}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2">
+                        {evt.description || 'No description provided.'}
+                      </p>
+
+                      <div className="text-xs text-slate-500 font-mono space-y-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{new Date(evt.date).toLocaleDateString()} • {evt.time}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="truncate">{evt.venue || 'TBA'}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Capacity: {evt.capacity} students</span>
+                        </div>
+                      </div>
+
+                      {/* Requirement 3: Explicit Registration Deadline display on event card */}
+                      <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-mono flex items-center justify-between">
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Reg. Deadline:</span>
+                        </span>
+                        <strong>
+                          {evt.registrationDeadline ? new Date(evt.registrationDeadline).toLocaleDateString() : 'Open'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                    {/* Requirement 4: Registration Button */}
+                    <button
+                      onClick={() => {
+                        setActionMessage(`Registration requested for "${evt.title}". Workflow is ready for configuration.`);
+                        setTimeout(() => setActionMessage(null), 4000);
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs flex items-center gap-1 shadow-sm transition-all"
+                      title="Register for Event"
+                    >
+                      <Ticket className="w-3 h-3" />
+                      <span>Register</span>
+                    </button>
+
+                    {/* Status change actions */}
+                    {evt.status === 'DRAFT' ? (
+                      <button
+                        onClick={() => handleApproveEvent(evt)}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs flex items-center gap-1 shadow-sm"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Approve</span>
+                      </button>
+                    ) : (
+                      <select
+                        value={evt.status}
+                        onChange={(e) => handleQuickStatusChange(evt.id, e.target.value as EventStatus)}
+                        className="text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900"
+                      >
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="PUBLISHED">PUBLISHED</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                      </select>
+                    )}
+
+                    <button
+                      onClick={() => handleDeleteEvent(evt.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                      title="Delete Event"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 3: REGISTERED STUDENTS (NORMAL USERS ONLY)                 */}
+      {/* ============================================================== */}
+      {activeTab === 'students' && (
+        <div className="max-w-7xl mx-auto mt-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <GraduationCap className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <span>Registered Students Directory</span>
+                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                  {filteredStudents.length} Students
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 font-mono mt-0.5">
+                All regular student accounts registered in Event Flow
+              </p>
+            </div>
+
+            <div className="w-full sm:w-80 relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={studentSearchQuery}
+                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                placeholder="Search by name, student ID, department, email..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          {filteredStudents.length === 0 ? (
+            <div className="p-12 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+              No registered students found matching your search.
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-zinc-900/70 border-b border-slate-200 dark:border-zinc-800 text-[11px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+                    <tr>
+                      <th className="py-3.5 px-4 font-semibold">Student Name</th>
+                      <th className="py-3.5 px-4 font-semibold">Email</th>
+                      <th className="py-3.5 px-4 font-semibold">Student ID</th>
+                      <th className="py-3.5 px-4 font-semibold">Department</th>
+                      <th className="py-3.5 px-4 font-semibold">Grad. Year</th>
+                      <th className="py-3.5 px-4 font-semibold">Phone</th>
+                      <th className="py-3.5 px-4 font-semibold text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                    {filteredStudents.map((stu) => (
+                      <tr
+                        key={stu.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/50 transition-colors group"
+                      >
+                        {/* Clickable student name opens detail modal */}
+                        <td className="py-3.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudentForModal(stu)}
+                            className="flex items-center gap-2.5 text-left group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold flex items-center justify-center shrink-0 border border-indigo-200/50">
+                              {stu.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <span className="font-bold text-slate-900 dark:text-zinc-100 group-hover:underline block">
+                                {stu.name}
+                              </span>
+                              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">
+                                View Full Profile
+                              </span>
+                            </div>
+                          </button>
+                        </td>
+
+                        {/* Email */}
+                        <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-zinc-400">
+                          <div className="flex items-center gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{stu.email}</span>
+                          </div>
+                        </td>
+
+                        {/* Student ID */}
+                        <td className="py-3.5 px-4 font-mono font-medium text-slate-700 dark:text-zinc-300">
+                          {stu.studentId || <span className="text-slate-400">N/A</span>}
+                        </td>
+
+                        {/* Department */}
+                        <td className="py-3.5 px-4 text-slate-700 dark:text-zinc-300">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[11px] font-mono">
+                            {stu.department || stu.preference?.department || 'N/A'}
+                          </span>
+                        </td>
+
+                        {/* Graduation Year */}
+                        <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-zinc-400">
+                          {stu.preference?.graduationYear || 'N/A'}
+                        </td>
+
+                        {/* Phone */}
+                        <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-zinc-400">
+                          {stu.phone || 'N/A'}
+                        </td>
+
+                        {/* Action: Open modal */}
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStudentForModal(stu)}
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400 font-medium text-[11px] inline-flex items-center gap-1.5 transition-colors border border-slate-200 dark:border-zinc-700"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Details</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 4: CLUB ADMINISTRATORS & MODERATORS LIST                   */}
+      {/* ============================================================== */}
+      {activeTab === 'admins' && (
+        <div className="max-w-7xl mx-auto mt-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <Shield className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <span>Club Administrators Directory</span>
+                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                  {filteredAdmins.length} Admins
+                </span>
+              </h2>
+              <p className="text-xs text-slate-500 font-mono mt-0.5">
+                Designated club moderators and their managed student organizations
+              </p>
+            </div>
+
+            <div className="w-full sm:w-80 relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={adminSearchQuery}
+                onChange={(e) => setAdminSearchQuery(e.target.value)}
+                placeholder="Search by admin name, email, club name..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+              />
+            </div>
+          </div>
+
+          {filteredAdmins.length === 0 ? (
+            <div className="p-12 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+              No club administrators found matching your search.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredAdmins.map((adm) => {
+                const affiliatedClub = adm.club || clubs.find((c) => c.id === adm.clubId || (c.admin && c.admin.toLowerCase() === adm.email.toLowerCase()));
+                return (
+                  <div
+                    key={adm.id}
+                    className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 space-y-3.5 shadow-sm hover:border-indigo-500/30 transition-all flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 font-bold flex items-center justify-center shrink-0 border border-purple-200/50">
+                            <UserCheck className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 truncate">
+                              {adm.name}
+                            </h3>
+                            <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1 truncate">
+                              <Mail className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{adm.email}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border border-purple-200/50 uppercase shrink-0">
+                          CLUB ADMIN
+                        </span>
+                      </div>
+
+                      {/* Managed Club Card */}
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800/80 space-y-1.5">
+                        <span className="text-[10px] font-mono text-slate-400 uppercase font-semibold">
+                          AFFILIATED ORGANIZATION
+                        </span>
+                        {affiliatedClub ? (
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {affiliatedClub.profileImage ? (
+                                <img
+                                  src={affiliatedClub.profileImage}
+                                  alt={affiliatedClub.name}
+                                  className="w-7 h-7 rounded-lg object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                  {affiliatedClub.name.charAt(0)}
+                                </div>
+                              )}
+                              <span className="font-bold text-xs text-indigo-600 dark:text-indigo-400 truncate">
+                                {affiliatedClub.name}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => setSelectedClub(affiliatedClub)}
+                              className="px-2 py-1 rounded-lg text-[10px] font-medium bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-indigo-500 text-slate-700 dark:text-zinc-300 shrink-0 flex items-center gap-1"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>View Club</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-amber-600 dark:text-amber-400 font-mono">
+                            Unassigned Organization
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
+                        <div>
+                          <span className="text-slate-400 block text-[10px]">DEPARTMENT</span>
+                          <span className="text-slate-700 dark:text-zinc-300 truncate block">
+                            {adm.department || 'N/A'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px]">PHONE</span>
+                          <span className="text-slate-700 dark:text-zinc-300 truncate block">
+                            {adm.phone || 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px]">
+                      <span className="text-slate-400 font-mono text-[10px]">
+                        Appointed Moderator
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[10px] font-semibold">
+                        Active Assigned
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* CLUB DETAILS MODAL: Full details & Club-specific Events        */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={!!selectedClub}
+        onClose={() => setSelectedClub(null)}
+        title={selectedClub?.name || 'Club Overview'}
+        subtitle="University Student Club Organization"
+        maxWidth="2xl"
+      >
+        {selectedClub && (
+          <div className="space-y-6">
+            {/* Club Header & Action Buttons */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+              <div className="flex items-center gap-4">
+                {selectedClub.profileImage ? (
+                  <img
+                    src={selectedClub.profileImage}
+                    alt={selectedClub.name}
+                    className="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 dark:ring-zinc-800"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg font-mono">
+                    {selectedClub.name.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100">
+                    {selectedClub.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-mono mt-0.5">
+                    Assigned Administrator: <strong className="text-indigo-600 dark:text-indigo-400">{selectedClub.admin || 'None Assigned'}</strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Action Buttons for this Club */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleOpenEditClub(selectedClub)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 hover:bg-slate-200 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                  <span>Update Details</span>
+                </button>
+                <button
+                  onClick={() => handleOpenAssignAdmin(selectedClub)}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Assign Admin</span>
+                </button>
+                <button
+                  onClick={() => handleDeleteClub(selectedClub.id)}
+                  className="p-1.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                  title="Delete Club"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Description */}
+            <div>
+              <h4 className="text-xs font-mono uppercase text-slate-400 font-semibold mb-1">
+                ORGANIZATION DESCRIPTION
+              </h4>
+              <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed p-3 rounded-xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800">
+                {selectedClub.description || 'No detailed description provided for this organization.'}
+              </p>
+            </div>
+
+            {/* Events created under this specific club */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-mono uppercase font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-indigo-500" />
+                  Events Created Under This Club ({clubSpecificEvents.length})
+                </h4>
+              </div>
+
+              {clubSpecificEvents.length === 0 ? (
+                <div className="p-6 text-center rounded-xl bg-slate-50 dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+                  No events created under this club yet.
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                  {clubSpecificEvents.map((evt) => (
+                    <div
+                      key={evt.id}
+                      className="p-3.5 rounded-xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 space-y-2 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 dark:text-zinc-100 truncate">{evt.title}</span>
+                            <Badge status={evt.status} size="sm" />
+                            {evt.category && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50">
+                                {evt.category}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-400 flex items-center gap-2 flex-wrap">
+                            <span>{new Date(evt.date).toLocaleDateString()}</span>
+                            <span>•</span>
+                            <span>{evt.venue}</span>
+                            <span>•</span>
+                            <span>{Number(evt.registrationFee) === 0 ? 'FREE' : `$${evt.registrationFee}`}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {evt.status === 'DRAFT' && (
+                            <button
+                              onClick={() => handleApproveEvent(evt)}
+                              className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-[11px] flex items-center gap-1 shadow-sm"
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Approve</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteEvent(evt.id)}
+                            className="p-1 rounded text-slate-400 hover:text-rose-500 transition-colors"
+                            title="Delete Event"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Tags */}
+                      {evt.tags && evt.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {evt.tags.map((t) => (
+                            <span
+                              key={t}
+                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono"
+                            >
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Deadline & Register Button */}
+                      <div className="pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                        <div className="text-[11px] font-mono text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                          <Clock className="w-3 h-3" />
+                          <span>Deadline: <strong>{evt.registrationDeadline ? new Date(evt.registrationDeadline).toLocaleDateString() : 'Open'}</strong></span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            setActionMessage(`Registration requested for "${evt.title}". Workflow is ready for configuration.`);
+                            setTimeout(() => setActionMessage(null), 4000);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white font-medium text-[11px] flex items-center gap-1 transition-all"
+                        >
+                          <Ticket className="w-3 h-3" />
+                          <span>Register</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 flex justify-end border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setSelectedClub(null)}
+                className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+              >
+                Close View
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* CREATE CLUB MODAL (Requirement 1: Admin assign korar field add koro) */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={isCreateClubOpen}
+        onClose={() => setIsCreateClubOpen(false)}
+        title="Register New Club"
+        subtitle="Provide information to establish a new university organization"
+      >
+        <form onSubmit={handleCreateClubSubmit} className="space-y-3.5">
+          {createClubError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 flex items-start gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-600" />
+              <div>
+                <p className="font-semibold">{createClubError}</p>
+                {createClubError.includes('Email is not found') && (
+                  <p className="text-[11px] text-rose-500 mt-0.5">
+                    The appointed person must first create a student account in Event Flow. Once registered, you can assign them here.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-300 flex items-start gap-2.5">
+            <Mail className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0 mt-0.5" />
+            <div className="text-[11px] leading-relaxed">
+              <strong>Admin Prerequisite & Appointment Email:</strong> The designated moderator must be already registered in Event Flow. When the club is created, their account will be promoted to Club Admin and an official appointment email will be dispatched.
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CLUB NAME *
+            </label>
+            <input
+              type="text"
+              required
+              value={newClubName}
+              onChange={(e) => {
+                setNewClubName(e.target.value);
+                setCreateClubError(null);
+              }}
+              placeholder="e.g. Artificial Intelligence Research Society"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CLUB DESCRIPTION
+            </label>
+            <textarea
+              rows={3}
+              value={newClubDescription}
+              onChange={(e) => setNewClubDescription(e.target.value)}
+              placeholder="Brief description of the club's mission and activities..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* Requirement 1: Admin assign field during club create */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              ASSIGN CLUB ADMINISTRATOR EMAIL * (REQUIRED)
+            </label>
+            <input
+              type="email"
+              required
+              value={newClubAdminEmail}
+              onChange={(e) => {
+                setNewClubAdminEmail(e.target.value);
+                setCreateClubError(null);
+              }}
+              placeholder="e.g. student@gmail.com (Must be registered in Event Flow)"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+            <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">
+              Required. The designated moderator will receive official credentials and login access.
+            </span>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CLUB LOGO / PROFILE IMAGE
+            </label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setNewClubImageFile(e.target.files?.[0] || null)}
+              className="w-full text-xs font-mono text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:bg-indigo-50 file:text-indigo-600 dark:file:bg-indigo-950 dark:file:text-indigo-400"
+            />
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsCreateClubOpen(false)}
+              className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={formSubmitting}
+              className="px-5 py-2 text-xs rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+            >
+              {formSubmitting ? 'Registering...' : 'Register Club'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* EDIT CLUB DETAILS MODAL (Requirement 1: Admin assign korar field during edit) */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={isEditClubOpen}
+        onClose={() => setIsEditClubOpen(false)}
+        title="Update Club Details"
+        subtitle={`Modify information for "${selectedClub?.name}"`}
+      >
+        <form onSubmit={handleEditClubSubmit} className="space-y-3">
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CLUB NAME *
+            </label>
+            <input
+              type="text"
+              required
+              value={editClubName}
+              onChange={(e) => setEditClubName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              CLUB DESCRIPTION
+            </label>
+            <textarea
+              rows={3}
+              value={editClubDescription}
+              onChange={(e) => setEditClubDescription(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          {/* Requirement 1: Admin assign korar field during club edit */}
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              ASSIGNED CLUB ADMINISTRATOR EMAIL
+            </label>
+            <input
+              type="email"
+              value={editClubAdmin}
+              onChange={(e) => setEditClubAdmin(e.target.value)}
+              placeholder="e.g. moderator@gmail.com"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+            <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">
+              Updating this email assigns the user as moderator for this organization.
+            </span>
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsEditClubOpen(false)}
+              className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={formSubmitting}
+              className="px-5 py-2 text-xs rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+            >
+              {formSubmitting ? 'Saving...' : 'Save Updates'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* QUICK ASSIGN ADMIN MODAL */}
+      <Modal
+        isOpen={isAssignAdminOpen}
+        onClose={() => setIsAssignAdminOpen(false)}
+        title="Assign Club Administrator"
+        subtitle={`Designate moderator for "${selectedClub?.name}"`}
+      >
+        <form onSubmit={handleAssignAdminSubmit} className="space-y-4">
+          <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+            Enter the student or moderator&apos;s email address. Once submitted, that user will be appointed as the designated administrator for this club.
+          </p>
+
+          {assignSuccess && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+              <span>{assignSuccess}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 mb-1">
+              MODERATOR EMAIL ADDRESS *
+            </label>
+            <input
+              type="email"
+              required
+              value={adminEmailInput}
+              onChange={(e) => setAdminEmailInput(e.target.value)}
+              placeholder="e.g. moderator@gmail.com"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setIsAssignAdminOpen(false)}
+              className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={formSubmitting || !adminEmailInput.trim()}
+              className="px-5 py-2 text-xs rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+            >
+              {formSubmitting ? 'Updating...' : 'Set as Club Administrator'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Requirement 1: Student Details Modal when student name is clicked */}
+      <Modal
+        isOpen={!!selectedStudentForModal}
+        onClose={() => setSelectedStudentForModal(null)}
+        title="Student Details"
+        subtitle={selectedStudentForModal ? `Detailed profile for ${selectedStudentForModal.name}` : ''}
+        maxWidth="2xl"
+      >
+        {selectedStudentForModal && (
+          <div className="space-y-5">
+            {/* Header info */}
+            <div className="flex items-start gap-4 p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-800/60">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-xl flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/30">
+                {selectedStudentForModal.name.charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 truncate">
+                    {selectedStudentForModal.name}
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                    REGULAR STUDENT
+                  </span>
+                </div>
+                <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 flex items-center gap-1.5 mt-1">
+                  <Mail className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <span>{selectedStudentForModal.email}</span>
+                </p>
+                {selectedStudentForModal.createdAt && (
+                  <p className="text-[10px] text-slate-400 font-mono mt-1">
+                    Registered On: {new Date(selectedStudentForModal.createdAt).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Academic & Contact Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Student ID</span>
+                <strong className="text-slate-800 dark:text-zinc-200 text-xs block mt-0.5">
+                  {selectedStudentForModal.studentId || 'N/A'}
+                </strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Department</span>
+                <strong className="text-slate-800 dark:text-zinc-200 text-xs block mt-0.5 truncate">
+                  {selectedStudentForModal.department || selectedStudentForModal.preference?.department || 'N/A'}
+                </strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Grad. Year</span>
+                <strong className="text-slate-800 dark:text-zinc-200 text-xs block mt-0.5">
+                  {selectedStudentForModal.preference?.graduationYear || 'N/A'}
+                </strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Phone</span>
+                <strong className="text-slate-800 dark:text-zinc-200 text-xs block mt-0.5 truncate">
+                  {selectedStudentForModal.phone || 'N/A'}
+                </strong>
+              </div>
+            </div>
+
+            {/* Bio Section */}
+            <div>
+              <h4 className="text-xs font-mono font-semibold text-slate-400 uppercase mb-1.5">
+                Biography / About
+              </h4>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800/80 text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                {selectedStudentForModal.preference?.bio ? (
+                  <span>"{selectedStudentForModal.preference.bio}"</span>
+                ) : (
+                  <span className="text-slate-400 italic">No bio provided by this student yet.</span>
+                )}
+              </div>
+            </div>
+
+            {/* Hobbies, Interests & Preferred Tags */}
+            <div className="space-y-3">
+              <div>
+                <h4 className="text-xs font-mono font-semibold text-slate-400 uppercase mb-1.5">
+                  Hobbies
+                </h4>
+                {selectedStudentForModal.preference?.hobbies && selectedStudentForModal.preference.hobbies.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedStudentForModal.preference.hobbies.map((h) => (
+                      <span key={h} className="px-2.5 py-1 rounded-lg text-xs bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-mono">
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400 italic font-mono">None specified</span>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-xs font-mono font-semibold text-slate-400 uppercase mb-1.5">
+                  Interests
+                </h4>
+                {selectedStudentForModal.preference?.interests && selectedStudentForModal.preference.interests.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedStudentForModal.preference.interests.map((i) => (
+                      <span key={i} className="px-2.5 py-1 rounded-lg text-xs bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-mono">
+                        {i}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400 italic font-mono">None specified</span>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-xs font-mono font-semibold text-slate-400 uppercase mb-1.5">
+                  Preferred Event Tags
+                </h4>
+                {selectedStudentForModal.preference?.preferredTags && selectedStudentForModal.preference.preferredTags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedStudentForModal.preference.preferredTags.map((t) => (
+                      <span key={t} className="px-2.5 py-1 rounded-lg text-xs bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400 italic font-mono">None specified</span>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedStudentForModal(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-medium text-slate-700 dark:text-zinc-300 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default SuperAdminPortal;

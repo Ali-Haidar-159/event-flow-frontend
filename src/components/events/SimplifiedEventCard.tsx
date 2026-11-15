@@ -1,0 +1,117 @@
+import React from 'react';
+import { Calendar, Clock, DollarSign, ArrowRight, Building, Sparkles } from 'lucide-react';
+import { BackendEvent, Club } from '../../types';
+
+interface SimplifiedEventCardProps {
+  event: BackendEvent;
+  club?: Club | null;
+  onClick: () => void;
+}
+
+export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
+  event,
+  club,
+  onClick,
+}) => {
+  const isCompleted = event.status === 'COMPLETED';
+  const feeNumber = Number(event.registrationFee);
+  const isFree = isNaN(feeNumber) || feeNumber === 0;
+
+  return (
+    <div
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className="cursor-pointer group relative bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm hover:shadow-xl hover:border-indigo-500/50 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between overflow-hidden"
+    >
+      {/* Subtle background glow on hover */}
+      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl pointer-events-none group-hover:bg-indigo-500/15 transition-all" />
+
+      <div className="space-y-3.5 relative z-10">
+        {/* Top bar: Category badge & Status badge */}
+        <div className="flex items-center justify-between gap-2">
+          {event.category ? (
+            <span className="px-2.5 py-1 rounded-xl text-[11px] font-mono font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 truncate max-w-[170px]">
+              {event.category}
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-xl text-[11px] font-mono text-slate-400 bg-slate-100 dark:bg-zinc-800">
+              Campus Event
+            </span>
+          )}
+
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
+              isCompleted
+                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+            }`}
+          >
+            {event.status}
+          </span>
+        </div>
+
+        {/* Event Title */}
+        <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 leading-snug">
+          {event.title}
+        </h3>
+
+        {/* Hosting Club Name */}
+        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-400">
+          {club?.profileImage ? (
+            <img
+              src={club.profileImage}
+              alt={club.name}
+              className="w-5 h-5 rounded-md object-cover ring-1 ring-slate-200 dark:ring-zinc-700 shrink-0"
+            />
+          ) : (
+            <div className="w-5 h-5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-[10px] font-bold flex items-center justify-center shrink-0">
+              <Building className="w-3 h-3" />
+            </div>
+          )}
+          <span className="font-medium truncate">
+            {club?.name || 'University Club'}
+          </span>
+        </div>
+
+        {/* Date & Time */}
+        <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-zinc-400 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+          <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+          <span>
+            {new Date(event.date).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric'
+            })}
+          </span>
+          <span>•</span>
+          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <span className="truncate">{event.time}</span>
+        </div>
+      </div>
+
+      {/* Card Footer: Fee & Click indicator */}
+      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-3 relative z-10">
+        <div>
+          <span className="text-[10px] font-mono text-slate-400 block leading-none mb-1">
+            REGISTRATION FEE
+          </span>
+          <span className="font-bold font-mono text-sm text-indigo-600 dark:text-indigo-400">
+            {isFree ? 'FREE' : `৳${event.registrationFee}`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+          <span>Details</span>
+          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+        </div>
+      </div>
+    </div>
+  );
+};
