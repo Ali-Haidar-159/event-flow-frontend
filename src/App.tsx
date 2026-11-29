@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { HomePage } from './pages/HomePage';
 import { StudentAuthPortal } from './pages/StudentAuthPortal';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { SuperAdminPortal } from './pages/SuperAdminPortal';
@@ -9,22 +10,32 @@ import { AttendanceCheckInPage } from './pages/AttendanceCheckInPage';
 export const App: React.FC = () => {
   return (
     <Routes>
-      {/* 1. Student / Member Login and Sign Up portal */}
-      <Route path="/" element={<StudentAuthPortal />} />
+      {/* 1. Northern University Bangladesh Home Page with Campus Image & Details */}
+      <Route path="/" element={<HomePage />} />
 
-      {/* 2. Dedicated Event Details Page */}
+      {/* 2. Student & Member Portal (Logged-in Student Dashboard) */}
+      <Route path="/portal" element={<StudentAuthPortal />} />
+
+      {/* 3. Full-page Student Sign In (New page, modal na) */}
+      <Route path="/signin" element={<StudentAuthPortal defaultTab="signin" />} />
+      <Route path="/login" element={<StudentAuthPortal defaultTab="signin" />} />
+
+      {/* 4. Full-page Student Sign Up (New page, modal na) */}
+      <Route path="/signup" element={<StudentAuthPortal defaultTab="signup" />} />
+
+      {/* 5. Dedicated Event Details Page */}
       <Route path="/events/:eventId" element={<EventDetailsPage />} />
 
-      {/* 3. QR Code Attendance Check-in */}
+      {/* 6. QR Code Attendance Check-in */}
       <Route path="/check-in" element={<AttendanceCheckInPage />} />
 
-      {/* 4. Club Moderator / Admin Dashboard (role === 'ADMIN') */}
+      {/* 7. Club Moderator / Admin Dashboard (role === 'ADMIN') */}
       <Route path="/admin" element={<AdminDashboard />} />
 
-      {/* 5. Super Admin Portal (Login first, then Super Admin Dashboard) */}
+      {/* 8. Super Admin Portal (Registrar Governance) */}
       <Route path="/super-admin" element={<SuperAdminPortal />} />
 
-      {/* Fallback route */}
+      {/* Fallback route: Redirect to Home Page */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

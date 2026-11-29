@@ -21,7 +21,7 @@ export const BkashPaymentModal: React.FC<BkashPaymentModalProps> = ({
   // Steps: 1 = Account Number, 2 = Verification Code (OTP), 3 = PIN
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  const [phone, setPhone] = useState('01712345678');
+  const [phone, setPhone] = useState('01895-661034');
   const [otp, setOtp] = useState('');
   const [pin, setPin] = useState('');
 

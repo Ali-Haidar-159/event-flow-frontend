@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   Flame,
   Mail,
@@ -11,6 +11,7 @@ import {
   Clock,
   MapPin,
   ArrowRight,
+  ArrowLeft,
   Shield,
   LogOut,
   CheckCircle,
@@ -50,12 +51,26 @@ import { EventDetailsModal } from '../components/events/EventDetailsModal';
 import { BkashPaymentModal } from '../components/payment/BkashPaymentModal';
 import { EventTicketModal } from '../components/ticket/EventTicketModal';
 
-export const StudentAuthPortal: React.FC = () => {
+interface StudentAuthPortalProps {
+  defaultTab?: 'signin' | 'signup';
+}
+
+export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab = 'signin' }) => {
   const { currentUser, setCurrentUser, loginUser, logoutUser } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // Mode: 'signin' | 'signup'
-  const [tab, setTab] = useState<'signin' | 'signup'>('signin');
+  const paramTab = searchParams.get('tab') as 'signin' | 'signup' | null;
+  const [tab, setTab] = useState<'signin' | 'signup'>(paramTab || defaultTab);
+
+  useEffect(() => {
+    if (paramTab === 'signin' || paramTab === 'signup') {
+      setTab(paramTab);
+    } else if (defaultTab) {
+      setTab(defaultTab);
+    }
+  }, [paramTab, defaultTab]);
 
   // Sign In inputs
   const [loginEmail, setLoginEmail] = useState('');
@@ -527,11 +542,18 @@ export const StudentAuthPortal: React.FC = () => {
         {/* Top Navbar */}
         <div className="max-w-6xl mx-auto flex items-center justify-between pb-6 border-b border-slate-200 dark:border-zinc-800">
           <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-indigo-600 dark:text-zinc-400 transition-colors"
+              title="Return to NUB Home"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
             <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-600/30">
               <Flame className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold">EventFlow Student & Member Portal</h1>
+              <h1 className="text-lg font-bold">Northern University Bangladesh - EventFlow Portal</h1>
               <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
                 Logged in as: <strong className="text-indigo-600 dark:text-indigo-400">{currentUser.name}</strong> ({currentUser.email})
               </p>
@@ -1616,16 +1638,30 @@ export const StudentAuthPortal: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-4 py-8">
       <div className={`w-full ${tab === 'signup' ? 'max-w-2xl' : 'max-w-md'} transition-all`}>
+        {/* Top Back Navigation */}
+        <div className="flex items-center justify-between mb-4 px-1">
+          <Link
+            to="/"
+            className="text-xs font-mono text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>&larr; Back to NUB Home</span>
+          </Link>
+          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
+            NUB EventFlow
+          </span>
+        </div>
+
         {/* Header Branding */}
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-indigo-600/30">
             <Flame className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Event<span className="text-indigo-600 dark:text-indigo-400">Flow</span>
+            Northern University Bangladesh
           </h1>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-mono">
-            Student & Club Moderator Portal
+            EventFlow • Student & Club Moderator Portal
           </p>
         </div>
 
