@@ -212,16 +212,6 @@ export const SuperAdminPortal: React.FC = () => {
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </form>
-
-            <div className="mt-6 pt-6 border-t border-slate-100 dark:border-zinc-800 text-center">
-              <button
-                type="button"
-                onClick={() => { setLoginEmail('admin@eventflow.edu'); setLoginPassword('Admin@2026'); }}
-                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 font-mono font-medium"
-              >
-                <Sparkles className="w-3.5 h-3.5" /> Auto-fill Demo Credentials
-              </button>
-            </div>
           </div>
         </div>
       </div>

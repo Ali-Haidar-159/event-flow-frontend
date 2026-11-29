@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
+import { SignUpPage } from './pages/SignUpPage';
 import { StudentAuthPortal } from './pages/StudentAuthPortal';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { SuperAdminPortal } from './pages/SuperAdminPortal';
@@ -20,8 +21,8 @@ export const App: React.FC = () => {
       <Route path="/signin" element={<StudentAuthPortal defaultTab="signin" />} />
       <Route path="/login" element={<StudentAuthPortal defaultTab="signin" />} />
 
-      {/* 4. Full-page Student Sign Up (New page, modal na) */}
-      <Route path="/signup" element={<StudentAuthPortal defaultTab="signup" />} />
+      {/* 4. Full-page Dedicated Student Sign Up */}
+      <Route path="/signup" element={<SignUpPage />} />
 
       {/* 5. Dedicated Event Details Page */}
       <Route path="/events/:eventId" element={<EventDetailsPage />} />

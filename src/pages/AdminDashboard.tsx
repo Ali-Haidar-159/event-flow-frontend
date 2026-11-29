@@ -387,7 +387,7 @@ export const AdminDashboard: React.FC = () => {
             to="/"
             className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs transition-colors font-medium"
           >
-            Student Portal
+            Home
           </Link>
           <button
             onClick={() => { logoutUser(); navigate('/'); }}

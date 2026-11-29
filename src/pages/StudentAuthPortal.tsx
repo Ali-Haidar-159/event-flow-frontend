@@ -85,9 +85,9 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
   const [phone, setPhone] = useState('');
   const [graduationYear, setGraduationYear] = useState('2026');
   const [bio, setBio] = useState('');
-  const [selectedHobbies, setSelectedHobbies] = useState<string[]>(['Gaming', 'Photography']);
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(['Web Development', 'AI / Machine Learning']);
-  const [selectedPreferredTags, setSelectedPreferredTags] = useState<string[]>(['Workshop', 'Hackathon']);
+  const [selectedHobbies, setSelectedHobbies] = useState<string[]>(['Gaming & Esports', 'Photography & Cinematography']);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(['Web & Software Development', 'Artificial Intelligence & Data Science']);
+  const [selectedPreferredTags, setSelectedPreferredTags] = useState<string[]>(['Workshop & Training', 'Hackathon']);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -545,7 +545,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
             <Link
               to="/"
               className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-indigo-600 dark:text-zinc-400 transition-colors"
-              title="Return to NUB Home"
+              title="Return to Home"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
@@ -1642,53 +1642,39 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
         <div className="flex items-center justify-between mb-4 px-1">
           <Link
             to="/"
-            className="text-xs font-mono text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1.5 transition-colors"
+            className="text-xs font-mono text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 flex items-center gap-1.5 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>&larr; Back to NUB Home</span>
+            <span>&larr; Back to Home</span>
           </Link>
-          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
-            NUB EventFlow
-          </span>
         </div>
 
         {/* Header Branding */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-indigo-600/30">
+          <div className="w-12 h-12 rounded-2xl bg-orange-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-600/30">
             <Flame className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Northern University Bangladesh
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+            Event<span className="text-orange-600 dark:text-orange-500">Flow</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-mono">
-            EventFlow • Student & Club Moderator Portal
+            Student & Club Moderator Sign In
           </p>
         </div>
 
         {/* Card */}
         <div className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-xl">
-          {/* Tabs */}
-          <div className="flex border-b border-slate-100 dark:border-zinc-800 mb-6">
-            <button
-              onClick={() => { setTab('signin'); setError(null); setSuccess(null); }}
-              className={`flex-1 pb-3 text-xs font-bold font-mono uppercase tracking-wider border-b-2 transition-colors ${
-                tab === 'signin'
-                  ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
+          {/* Header Title & Sign Up Link */}
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-6">
+            <span className="text-xs font-bold font-mono uppercase tracking-wider text-orange-600 dark:text-orange-400">
               Sign In
-            </button>
-            <button
-              onClick={() => { setTab('signup'); setError(null); setSuccess(null); }}
-              className={`flex-1 pb-3 text-xs font-bold font-mono uppercase tracking-wider border-b-2 transition-colors ${
-                tab === 'signup'
-                  ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
+            </span>
+            <Link
+              to="/signup"
+              className="text-xs font-semibold text-slate-500 hover:text-orange-600 dark:text-zinc-400 dark:hover:text-orange-400 transition-colors"
             >
-              Student Sign Up
-            </button>
+              Need an account? Sign Up &rarr;
+            </Link>
           </div>
 
           {error && (
@@ -1748,29 +1734,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                 <span>{loading ? 'Logging in...' : 'Sign In'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
-
-              {/* Demo Helper buttons */}
-              <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-                <p className="text-[10px] font-mono text-slate-400 text-center uppercase">
-                  Quick Demo Login
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { setLoginEmail('abir@gmail.com'); setLoginPassword('123456'); }}
-                    className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] font-mono text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100"
-                  >
-                    Club Admin (Abir)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setLoginEmail('nusrat@gmail.com'); setLoginPassword('123456'); }}
-                    className="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-[11px] font-mono text-slate-700 dark:text-zinc-300 hover:bg-slate-200"
-                  >
-                    Student (Nusrat)
-                  </button>
-                </div>
-              </div>
             </form>
           ) : (
             /* Requirement 2: Full Student Sign Up Form based on POST /students/signup endpoint */
@@ -1995,17 +1958,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               </button>
             </form>
           )}
-        </div>
-
-        {/* Link to Super Admin portal */}
-        <div className="text-center mt-6">
-          <Link
-            to="/super-admin"
-            className="text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
-          >
-            <Shield className="w-3.5 h-3.5" />
-            <span>Super Admin (Registrar) Portal &rarr;</span>
-          </Link>
         </div>
       </div>
     </div>

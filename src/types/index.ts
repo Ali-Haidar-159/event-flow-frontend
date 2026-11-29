@@ -91,55 +91,118 @@ export interface StudentSignupPayload {
 }
 
 export const AVAILABLE_CATEGORIES = [
-  'Tech & Coding',
-  'Cultural & Arts',
+  'Tech & Engineering',
+  'Business & Entrepreneurship',
+  'Law & Moot Court',
+  'Health & Pharmacy',
+  'Debate & Public Speaking',
+  'Cultural & Performing Arts',
   'Sports & Athletics',
-  'Career & Business',
   'Academic & Research',
-  'Social & Community',
   'Workshops & Training',
+  'Social Welfare & Community',
+  'Career & Job Fair',
   'Gaming & Esports'
 ];
 
 export const AVAILABLE_TAGS = [
+  // Tech & Engineering
   'Programming',
   'Hackathon',
-  'Workshop',
-  'Competition',
-  'Seminar',
-  'AI / ML',
-  'Robotics',
-  'Web Development',
+  'Robotics & IoT',
+  'AI / Machine Learning',
   'Cybersecurity',
-  'Design & UI/UX',
-  'Gaming',
-  'Networking',
+  'Web Development',
+  'Mobile App Dev',
+  // Business, Career & Leadership
+  'Business Case Competition',
+  'Startup Pitch',
+  'Career Grooming & Job Fair',
+  'Leadership & Networking',
+  // Law & Governance
+  'Moot Court & Mock Trial',
+  'Debate Championship',
+  'Model United Nations (MUN)',
+  'Human Rights Seminar',
+  // Health & Community
+  'Health Camp & Pharma Olympiad',
+  'Blood Donation & Charity',
+  'Environmental Awareness',
+  // Cultural, Sports & Campus Life
+  'Cultural Fest & Concert',
+  'Drama & Theater Acting',
+  'Photography Exhibition',
+  'Sports Tournament (Cricket/Football/Badminton)',
+  'Indoor Games & Chess',
+  'Gaming & Esports',
+  // Perks & Formats
+  'Workshop & Training',
+  'Seminar & Conference',
   'Free Entry',
-  'Certificates Provided'
+  'Certificates Provided',
+  'Prize Pool & Awards'
 ];
 
 export const AVAILABLE_HOBBIES = [
-  'Photography',
-  'Gaming',
-  'Reading',
-  'Public Speaking',
-  'Music & Singing',
-  'Travelling',
-  'Sports',
-  'Blogging',
-  'Content Creation'
+  'Photography & Cinematography',
+  'Gaming & Esports',
+  'Reading & Literature',
+  'Public Speaking & Anchoring',
+  'Debating (Bangla & English)',
+  'Music, Singing & Instruments',
+  'Dancing & Performing Arts',
+  'Drama & Theater Acting',
+  'Recitation & Poetry',
+  'Painting, Sketching & Calligraphy',
+  'Creative Writing & Blogging',
+  'Content Creation & Video Editing',
+  'Sports (Cricket & Football)',
+  'Badminton & Table Tennis',
+  'Chess & Mind Games',
+  'Travelling & Hiking',
+  'Volunteering & Social Work',
+  'Gardening & Environment Action',
+  'Tech Gadgets & DIY Tinkering'
 ];
 
 export const AVAILABLE_INTERESTS = [
-  'Web Development',
-  'AI / Machine Learning',
-  'Robotics & IoT',
+  // CSE & IT
+  'Web & Software Development',
+  'Artificial Intelligence & Data Science',
   'Competitive Programming',
-  'Cybersecurity',
-  'UI/UX Design',
+  'Cybersecurity & Ethical Hacking',
+  'Cloud Computing & DevOps',
   'Mobile App Development',
-  'Cloud Computing',
-  'Entrepreneurship'
+  'UI/UX & Product Design',
+  // EEE & Engineering
+  'Robotics, IoT & Embedded Systems',
+  'Renewable Energy & Power Systems',
+  'VLSI & Circuit Design',
+  // Textile Engineering
+  'Textile Manufacturing & Apparel Tech',
+  'Fashion Design & Garments Merchandising',
+  // Business & Administration (BBA)
+  'Entrepreneurship & Startups',
+  'Digital Marketing & Social Media Branding',
+  'Finance, Banking & FinTech',
+  'Human Resource Management (HRM)',
+  'Supply Chain & Operations Logistics',
+  // Law & Governance
+  'Constitutional & Human Rights Law',
+  'Corporate & Commercial Law',
+  'Moot Court & Legal Advocacy',
+  'Cyber Law & Intellectual Property',
+  'Criminal Law & Justice System',
+  // Pharmacy & Public Health
+  'Clinical Pharmacy & Drug Design',
+  'Pharmacology & Toxicology',
+  'Community Healthcare & Epidemiology',
+  'Nutrition & Public Health Awareness',
+  // English, Economics & Social Sciences
+  'English Literature & Linguistics',
+  'Creative Writing & Journalism',
+  'Macroeconomics & Financial Markets',
+  'Development Studies & Public Policy'
 ];
 
 export interface EventRegistrationResult {

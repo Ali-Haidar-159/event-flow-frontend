@@ -184,12 +184,6 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  const setDemoCredentials = (email: string, pass: string) => {
-    setLoginEmail(email);
-    setLoginPassword(pass);
-    setModalError(null);
-  };
-
   // NUB Institutional Details Table
   const universityDetailsTable = [
     { label: 'Full Name', value: 'Northern University Bangladesh', highlight: true },
@@ -283,7 +277,7 @@ export const HomePage: React.FC = () => {
     },
     {
       title: 'Governance Hub',
-      subtitle: 'Super Admin Registrar Control',
+      subtitle: 'Registrar Governance',
       description: 'Centralized university governance panel to approve drafted events, appoint club moderators, and audit all campus students.',
       features: [
         'Draft to Published event lifecycle approval',
@@ -292,9 +286,7 @@ export const HomePage: React.FC = () => {
       ],
       icon: Shield,
       badge: 'Registrar',
-      color: 'from-purple-500/20 to-indigo-500/20 text-purple-600 dark:text-purple-400',
-      actionText: 'Super Admin Portal',
-      actionLink: '/super-admin'
+      color: 'from-purple-500/20 to-indigo-500/20 text-purple-600 dark:text-purple-400'
     }
   ];
 
@@ -783,25 +775,27 @@ export const HomePage: React.FC = () => {
                   </div>
 
                   {/* Card Button */}
-                  <div>
-                    {sol.actionLink.startsWith('#') ? (
-                      <a
-                        href={sol.actionLink}
-                        className="w-full py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-orange-500 text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center justify-center gap-2 transition-all group-hover:bg-orange-600 group-hover:text-white group-hover:border-transparent shadow-sm"
-                      >
-                        <span>{sol.actionText}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
-                    ) : (
-                      <Link
-                        to={sol.actionLink}
-                        className="w-full py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-orange-500 text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center justify-center gap-2 transition-all group-hover:bg-orange-600 group-hover:text-white group-hover:border-transparent shadow-sm"
-                      >
-                        <span>{sol.actionText}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    )}
-                  </div>
+                  {sol.actionLink && sol.actionText ? (
+                    <div>
+                      {sol.actionLink.startsWith('#') ? (
+                        <a
+                          href={sol.actionLink}
+                          className="w-full py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-orange-500 text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center justify-center gap-2 transition-all group-hover:bg-orange-600 group-hover:text-white group-hover:border-transparent shadow-sm"
+                        >
+                          <span>{sol.actionText}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <Link
+                          to={sol.actionLink}
+                          className="w-full py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-orange-500 text-xs font-bold text-slate-800 dark:text-zinc-200 flex items-center justify-center gap-2 transition-all group-hover:bg-orange-600 group-hover:text-white group-hover:border-transparent shadow-sm"
+                        >
+                          <span>{sol.actionText}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -1138,12 +1132,6 @@ export const HomePage: React.FC = () => {
                     With its motto, “Knowledge for Innovation and Change,” NUB focuses on academic excellence, innovation, professional development and social responsibility. The university offers undergraduate and postgraduate programs across Science and Engineering, Business, Humanities and Social Science, Law, and Health Science.
                   </p>
                 </div>
-
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800">
-                  <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-                    NUB's permanent campus is located in Ashkona, Dakshinkhan, Dhaka, near Hajj Camp and Dhaka International Airport. Beyond academic education, the university encourages students to participate in extracurricular activities, clubs, sports, cultural programs, seminars and community-oriented initiatives.
-                  </p>
-                </div>
               </div>
             </div>
           </div>
@@ -1241,7 +1229,6 @@ export const HomePage: React.FC = () => {
                 <li><Link to="/signup" className="hover:text-white transition-colors">Student Sign Up (Page)</Link></li>
                 <li><button onClick={() => setIsLoginModalOpen(true)} className="hover:text-white transition-colors text-left">Quick Login Modal</button></li>
                 <li><Link to="/admin" className="hover:text-white transition-colors">Club Moderator Panel</Link></li>
-                <li><Link to="/super-admin" className="text-orange-400 hover:underline flex items-center gap-1 font-semibold">Super Admin Portal &rarr;</Link></li>
               </ul>
             </div>
 
@@ -1354,41 +1341,8 @@ export const HomePage: React.FC = () => {
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
-              {/* Demo Accounts */}
-              <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-                <p className="text-[10px] font-mono text-slate-400 text-center uppercase tracking-wider">
-                  Quick Demo Accounts
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDemoCredentials('abir@gmail.com', '123456')}
-                    className="p-2 rounded-lg bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-[11px] font-mono text-orange-600 dark:text-orange-400 hover:bg-orange-100 transition-colors"
-                  >
-                    Club Admin (Abir)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDemoCredentials('nusrat@gmail.com', '123456')}
-                    className="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 text-[11px] font-mono text-slate-700 dark:text-zinc-300 hover:bg-slate-200 transition-colors"
-                  >
-                    Student (Nusrat)
-                  </button>
-                </div>
-              </div>
-
-              {/* Navigation to New Pages */}
-              <div className="pt-3 text-center space-y-1.5 text-xs">
-                <p className="text-slate-500 dark:text-zinc-400">
-                  Prefer a full screen page?{' '}
-                  <Link
-                    to="/signin"
-                    onClick={() => setIsLoginModalOpen(false)}
-                    className="text-orange-600 dark:text-orange-400 font-bold hover:underline"
-                  >
-                    Open Sign In Page &rarr;
-                  </Link>
-                </p>
+              {/* Navigation to Sign Up */}
+              <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 text-center text-xs">
                 <p className="text-slate-500 dark:text-zinc-400">
                   New student?{' '}
                   <Link
