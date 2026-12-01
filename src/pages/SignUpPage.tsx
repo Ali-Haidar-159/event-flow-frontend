@@ -132,18 +132,15 @@ export const SignUpPage: React.FC = () => {
       <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/85 dark:bg-[#09090b]/85 border-b border-slate-200/80 dark:border-zinc-800/80 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
           {/* Brand */}
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 via-indigo-600 to-indigo-700 flex items-center justify-center text-white font-bold shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
-              <Flame className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <span className="font-black text-lg tracking-tight text-slate-900 dark:text-white">
-                Event<span className="text-orange-600 dark:text-orange-500">Flow</span>
-              </span>
-              <span className="text-[11px] text-slate-400 font-mono ml-2 hidden sm:inline">
-                Student Registration Portal
-              </span>
-            </div>
+          <Link to="/" className="flex items-center gap-3 group">
+            <img
+              src="/logo.png"
+              alt="EventFlow"
+              className="h-10 sm:h-11 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
+            />
+            <span className="text-[11px] text-slate-400 font-mono hidden sm:inline pl-2.5 border-l border-slate-200 dark:border-zinc-800">
+              Student Registration Portal
+            </span>
           </Link>
 
           {/* Right Action Controls */}
@@ -539,14 +536,29 @@ export const SignUpPage: React.FC = () => {
               />
             </div>
 
+            {/* Inline Feedback above Submit so users never miss it */}
+            {error && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs sm:text-sm text-rose-600 flex items-center gap-2.5 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {success && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5 animate-in fade-in">
+                <CheckCircle className="w-4 h-4 flex-shrink-0 text-emerald-500" />
+                <span>{success}</span>
+              </div>
+            )}
+
             {/* Glowing Big Submit Button */}
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || Boolean(success)}
                 className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-black text-sm sm:text-base shadow-xl shadow-orange-600/25 transition-all flex items-center justify-center gap-2.5 disabled:opacity-50 hover:scale-[1.01]"
               >
-                <span>{loading ? 'Submitting to Student Registration...' : 'Complete Student Registration'}</span>
+                <span>{loading ? 'Submitting to Student Registration...' : success ? 'Redirecting to Portal...' : 'Complete Student Registration'}</span>
                 <ArrowRight className="w-5 h-5" />
               </button>
             </div>

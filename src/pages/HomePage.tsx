@@ -306,17 +306,17 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
           {/* Logo & Platform Name */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-orange-500 via-indigo-600 to-indigo-700 flex items-center justify-center text-white font-bold shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
-              <Flame className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">
-                  Event<span className="text-orange-600 dark:text-orange-500">Flow</span>
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-medium hidden sm:block">
-                Northern University Bangladesh Campus Management
+            <img
+              src="/logo.png"
+              alt="EventFlow"
+              className="h-10 sm:h-12 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
+            />
+            <div className="hidden sm:block pl-2.5 border-l border-slate-200 dark:border-zinc-800">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-semibold leading-tight">
+                Northern University Bangladesh
+              </p>
+              <p className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                Campus Event Management
               </p>
             </div>
           </Link>
@@ -492,9 +492,11 @@ export const HomePage: React.FC = () => {
                   {/* Top Dashboard Header */}
                   <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center font-bold">
-                        <Flame className="w-5 h-5" />
-                      </div>
+                      <img
+                        src="/favicon.png"
+                        alt="EventFlow"
+                        className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 shadow-sm border border-slate-100"
+                      />
                       <div>
                         <h4 className="text-xs font-bold text-slate-900 dark:text-white">
                           EventFlow Live Engine
@@ -1141,9 +1143,11 @@ export const HomePage: React.FC = () => {
       {/* 10. PRE-FOOTER CTA CARD (HubSpot Inspired) */}
       <section className="py-14 sm:py-20 bg-slate-50 dark:bg-[#09090b] border-b border-slate-200/80 dark:border-zinc-800/80">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-orange-500 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-xl shadow-orange-500/20">
-            <Flame className="w-8 h-8" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="EventFlow"
+            className="h-16 sm:h-20 w-auto mx-auto object-contain rounded-2xl bg-white px-4 py-2 shadow-lg border border-slate-200/80 dark:border-zinc-700/60"
+          />
           <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
             Elevate your campus experience with EventFlow
           </h2>
@@ -1184,13 +1188,13 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8 mb-12">
             {/* Col 1: Brand Info */}
             <div className="md:col-span-2 space-y-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-orange-600 text-white flex items-center justify-center font-bold">
-                  <Flame className="w-5 h-5" />
-                </div>
-                <span className="font-extrabold text-white text-base tracking-tight">
-                  EventFlow <span className="text-orange-500 font-normal text-xs">• NUB</span>
-                </span>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.png"
+                  alt="EventFlow"
+                  className="h-11 w-auto object-contain rounded-xl bg-white px-2.5 py-1 shadow-md"
+                />
+                <span className="text-orange-400 font-bold text-xs font-mono">• NUB</span>
               </div>
               <p className="text-slate-400 text-xs leading-relaxed max-w-sm">
                 The centralized university event lifecycle, club governance, and optical QR check-in platform engineered for Northern University Bangladesh.
@@ -1279,9 +1283,11 @@ export const HomePage: React.FC = () => {
 
             {/* Modal Header */}
             <div className="text-center mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-orange-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-600/30">
-                <Flame className="w-6 h-6" />
-              </div>
+              <img
+                src="/logo.png"
+                alt="EventFlow"
+                className="h-14 w-auto mx-auto mb-3 object-contain rounded-2xl bg-white px-3 py-1.5 shadow-sm border border-slate-100"
+              />
               <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Sign In to EventFlow
               </h3>

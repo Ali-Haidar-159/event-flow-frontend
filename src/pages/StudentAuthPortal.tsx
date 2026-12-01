@@ -549,11 +549,15 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-600/30">
-              <Flame className="w-5 h-5" />
-            </div>
+            <Link to="/" className="flex-shrink-0">
+              <img
+                src="/logo.png"
+                alt="EventFlow"
+                className="h-10 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+              />
+            </Link>
             <div>
-              <h1 className="text-lg font-bold">Northern University Bangladesh - EventFlow Portal</h1>
+              <h1 className="text-lg font-bold">Northern University Bangladesh - Student Portal</h1>
               <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
                 Logged in as: <strong className="text-indigo-600 dark:text-indigo-400">{currentUser.name}</strong> ({currentUser.email})
               </p>
@@ -1651,12 +1655,11 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
 
         {/* Header Branding */}
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-orange-600 text-white flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-600/30">
-            <Flame className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            Event<span className="text-orange-600 dark:text-orange-500">Flow</span>
-          </h1>
+          <img
+            src="/logo.png"
+            alt="EventFlow"
+            className="h-16 w-auto mx-auto mb-3 object-contain rounded-2xl bg-white/95 px-3.5 py-1.5 shadow-md border border-slate-200/80 dark:border-zinc-800"
+          />
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-mono">
             Student & Club Moderator Sign In
           </p>

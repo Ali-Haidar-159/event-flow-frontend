@@ -224,13 +224,22 @@ export const EventDetailsPage: React.FC = () => {
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors py-2 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Events</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <Link to="/" className="hidden sm:block">
+              <img
+                src="/logo.png"
+                alt="EventFlow"
+                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+              />
+            </Link>
+            <button
+              onClick={() => navigate('/')}
+              className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors py-2 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Events</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-3">
             <button
@@ -277,10 +286,12 @@ export const EventDetailsPage: React.FC = () => {
               />
             ) : (
               <div className="w-full h-full bg-gradient-to-r from-indigo-900 via-slate-900 to-purple-900 flex items-center justify-center p-6 text-center">
-                <div className="space-y-2">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-white/10 flex items-center justify-center text-white backdrop-blur-md">
-                    <Flame className="w-8 h-8 text-indigo-400" />
-                  </div>
+                <div className="space-y-3">
+                  <img
+                    src="/logo.png"
+                    alt="EventFlow"
+                    className="h-14 w-auto mx-auto object-contain rounded-2xl bg-white/95 px-3 py-1.5 shadow-lg"
+                  />
                   <h3 className="text-xl font-bold text-white max-w-lg">{event.title}</h3>
                 </div>
               </div>

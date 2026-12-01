@@ -136,18 +136,17 @@ export const AttendanceCheckInPage: React.FC = () => {
             <span className="text-xs font-semibold hidden sm:inline">Back to Portal</span>
           </Link>
           <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800" />
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-md shadow-indigo-600/20">
-              <QrCode className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-zinc-100">
-                Event<span className="text-indigo-600 dark:text-indigo-400">Flow</span>
-              </span>
-              <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 ml-2 px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50">
-                CHECK-IN
-              </span>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <Link to="/" className="flex items-center">
+              <img
+                src="/logo.png"
+                alt="EventFlow"
+                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+              />
+            </Link>
+            <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50">
+              CHECK-IN
+            </span>
           </div>
         </div>
 

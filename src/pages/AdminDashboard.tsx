@@ -353,18 +353,27 @@ export const AdminDashboard: React.FC = () => {
     <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8">
       {/* Top Header */}
       <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase">
-              Club Moderator Dashboard
-            </span>
+        <div className="flex items-center gap-4">
+          <Link to="/" className="flex-shrink-0 hidden sm:block">
+            <img
+              src="/logo.png"
+              alt="EventFlow"
+              className="h-11 w-auto object-contain rounded-xl bg-white/95 px-2.5 py-1 shadow-sm border border-slate-200/80 dark:border-zinc-800"
+            />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase">
+                Club Moderator Dashboard
+              </span>
+            </div>
+            <h1 className="text-xl font-bold tracking-tight">
+              Welcome, {currentUser.name}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+              Moderator Account: {currentUser.email}
+            </p>
           </div>
-          <h1 className="text-xl font-bold tracking-tight">
-            Welcome, {currentUser.name}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
-            Moderator Account: {currentUser.email}
-          </p>
         </div>
 
         <div className="flex items-center gap-3">

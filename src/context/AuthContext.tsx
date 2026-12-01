@@ -92,11 +92,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
-  // 2. Super Admin user (starts as null)
+  // 2. Super Admin user (persisted in localStorage)
   const [superAdmin, setSuperAdmin] = useState<User | null>(() => {
     try {
-      const saved = sessionStorage.getItem('eventflow_super_admin');
-      return saved ? JSON.parse(saved) : null;
+      const saved = localStorage.getItem('eventflow_super_admin');
+      if (!saved) return null;
+      const parsed = JSON.parse(saved) as User;
+      if (parsed?.email === 'super.admin@eventflow.edu' && parsed?.role === 'SUPER_ADMIN') {
+        return parsed;
+      }
+      localStorage.removeItem('eventflow_super_admin');
+      return null;
     } catch {
       return null;
     }
@@ -260,29 +266,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.removeItem('eventflow_current_user');
   };
 
-  // Super Admin Login (Route: /super-admin)
+  // Super Admin Login (Route: /super-admin) - Strictly validated static frontend auth
   const loginSuperAdmin = async (email: string, pass: string): Promise<{ success: boolean; message?: string }> => {
     const cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail === 'admin@eventflow.edu' || cleanEmail.includes('admin') || cleanEmail.includes('registrar')) {
-      if (pass === 'Admin@2026' || pass === 'admin123' || pass.length >= 6) {
-        const admin: User = {
-          id: 'super-admin-01',
-          name: 'Registrar Officer',
-          email: cleanEmail,
-          role: 'SUPER_ADMIN',
-          department: 'Office of Registrar'
-        };
-        setSuperAdmin(admin);
-        sessionStorage.setItem('eventflow_super_admin', JSON.stringify(admin));
-        return { success: true };
-      }
-      return { success: false, message: 'Invalid Super Admin password. (Hint: Admin@2026)' };
+    if (cleanEmail === 'super.admin@eventflow.edu' && pass === 'super.admin') {
+      const admin: User = {
+        id: 'super-admin-01',
+        name: 'Registrar Officer',
+        email: 'super.admin@eventflow.edu',
+        role: 'SUPER_ADMIN',
+        department: 'Office of Registrar'
+      };
+      setSuperAdmin(admin);
+      localStorage.setItem('eventflow_super_admin', JSON.stringify(admin));
+      return { success: true };
     }
-    return { success: false, message: 'Invalid Super Admin email. (Hint: admin@eventflow.edu)' };
+    return { success: false, message: 'Invalid Super Admin username or password.' };
   };
 
   const logoutSuperAdmin = () => {
     setSuperAdmin(null);
+    localStorage.removeItem('eventflow_super_admin');
     sessionStorage.removeItem('eventflow_super_admin');
   };
 
