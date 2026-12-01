@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, ShieldCheck, ArrowRight, Lock, Smartphone, KeyRound, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface BkashPaymentModalProps {
@@ -27,6 +27,16 @@ export const BkashPaymentModal: React.FC<BkashPaymentModalProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep(1);
+      setOtp('');
+      setPin('');
+      setError(null);
+      setLoading(false);
+    }
+  }, [isOpen, paymentId]);
 
   if (!isOpen) return null;
 

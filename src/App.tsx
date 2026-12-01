@@ -6,6 +6,7 @@ import { StudentAuthPortal } from './pages/StudentAuthPortal';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { SuperAdminPortal } from './pages/SuperAdminPortal';
 import { EventDetailsPage } from './pages/EventDetailsPage';
+import { ClubDetailsPage } from './pages/ClubDetailsPage';
 import { AttendanceCheckInPage } from './pages/AttendanceCheckInPage';
 
 export const App: React.FC = () => {
@@ -26,6 +27,9 @@ export const App: React.FC = () => {
 
       {/* 5. Dedicated Event Details Page */}
       <Route path="/events/:eventId" element={<EventDetailsPage />} />
+
+      {/* 5b. Dedicated Club Details & Events Page */}
+      <Route path="/clubs/:clubId" element={<ClubDetailsPage />} />
 
       {/* 6. QR Code Attendance Check-in */}
       <Route path="/check-in" element={<AttendanceCheckInPage />} />

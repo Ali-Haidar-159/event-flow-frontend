@@ -5,6 +5,7 @@ import { api } from '../services/api';
 interface AuthContextType {
   // Student / Club Admin Auth
   currentUser: User | null;
+  isAuthChecking: boolean;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   refreshUserProfile: () => Promise<void>;
   loginUser: (email: string, password?: string) => Promise<{ success: boolean; user?: User; message?: string }>;
@@ -91,6 +92,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return null;
     }
   });
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => {
+    try {
+      return !sessionStorage.getItem('eventflow_current_user');
+    } catch {
+      return false;
+    }
+  });
 
   // 2. Super Admin user (persisted in localStorage)
   const [superAdmin, setSuperAdmin] = useState<User | null>(() => {
@@ -134,7 +142,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })
         .catch(() => {
           // not logged in
+        })
+        .finally(() => {
+          setIsAuthChecking(false);
         });
+    } else {
+      setIsAuthChecking(false);
     }
   }, []);
 
@@ -294,6 +307,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         currentUser,
+        isAuthChecking,
         setCurrentUser,
         refreshUserProfile,
         loginUser,

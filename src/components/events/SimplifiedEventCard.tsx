@@ -28,16 +28,16 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
           onClick();
         }
       }}
-      className="cursor-pointer group relative bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm hover:shadow-xl hover:border-indigo-500/50 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between overflow-hidden"
+      className="cursor-pointer group relative bg-white/95 dark:bg-[#121217]/95 backdrop-blur-sm border border-slate-200/80 dark:border-zinc-800/80 rounded-3xl p-5 shadow-sm hover:shadow-xl hover:border-orange-500/50 hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between overflow-hidden"
     >
       {/* Subtle background glow on hover */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl pointer-events-none group-hover:bg-indigo-500/15 transition-all" />
+      <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-br from-orange-500/10 to-indigo-500/10 rounded-full blur-2xl pointer-events-none group-hover:from-orange-500/20 group-hover:to-indigo-500/20 transition-all" />
 
       <div className="space-y-3.5 relative z-10">
         {/* Top bar: Category badge & Status badge */}
         <div className="flex items-center justify-between gap-2">
           {event.category ? (
-            <span className="px-2.5 py-1 rounded-xl text-[11px] font-mono font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 truncate max-w-[170px]">
+            <span className="px-2.5 py-1 rounded-xl text-[11px] font-mono font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/50 truncate max-w-[170px]">
               {event.category}
             </span>
           ) : (
@@ -58,7 +58,7 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
         </div>
 
         {/* Event Title */}
-        <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-2 leading-snug">
+        <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-2 leading-snug">
           {event.title}
         </h3>
 
@@ -82,7 +82,7 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
 
         {/* Date & Time */}
         <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-zinc-400 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
-          <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+          <Calendar className="w-3.5 h-3.5 text-orange-500 shrink-0" />
           <span>
             {new Date(event.date).toLocaleDateString(undefined, {
               month: 'short',
@@ -102,12 +102,12 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
           <span className="text-[10px] font-mono text-slate-400 block leading-none mb-1">
             REGISTRATION FEE
           </span>
-          <span className="font-bold font-mono text-sm text-indigo-600 dark:text-indigo-400">
+          <span className="font-bold font-mono text-sm text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-indigo-600 dark:from-orange-400 dark:to-indigo-400">
             {isFree ? 'FREE' : `৳${event.registrationFee}`}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+        <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
           <span>Details</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
         </div>

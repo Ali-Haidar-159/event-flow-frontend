@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
@@ -14,9 +14,13 @@ import {
   Share2,
   Tag,
   Flame,
-  Sparkles
+  Sparkles,
+  Home,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { BackendEvent, Club, TicketInfo } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
@@ -26,7 +30,8 @@ import { EventTicketModal } from '../components/ticket/EventTicketModal';
 export const EventDetailsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
+  const { currentUser, isAuthChecking } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
 
   const [event, setEvent] = useState<BackendEvent | null>(null);
   const [club, setClub] = useState<Club | null>(null);
@@ -47,6 +52,12 @@ export const EventDetailsPage: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
+    document.title = event ? `Event Flow | ${event.title}` : 'Event Flow | Event Details';
+  }, [event]);
+
+  useEffect(() => {
+    if (isAuthChecking || !currentUser) return;
+
     if (!eventId) {
       setError('Event ID not provided');
       setLoading(false);
@@ -79,7 +90,7 @@ export const EventDetailsPage: React.FC = () => {
     };
 
     loadEventDetails();
-  }, [eventId]);
+  }, [eventId, currentUser, isAuthChecking]);
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -186,6 +197,19 @@ export const EventDetailsPage: React.FC = () => {
     }
   };
 
+  if (isAuthChecking) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] flex items-center justify-center p-6">
+        <LoadingSpinner message="Checking session..." />
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    const redirectTarget = `/events/${eventId || ''}`;
+    return <Navigate to={`/signin?redirect=${encodeURIComponent(redirectTarget)}`} replace />;
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] flex items-center justify-center p-6">
@@ -205,11 +229,11 @@ export const EventDetailsPage: React.FC = () => {
           {error || 'The requested event could not be found or has been removed.'}
         </p>
         <button
-          onClick={() => navigate('/')}
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md inline-flex items-center gap-2"
+          onClick={() => navigate('/portal')}
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md inline-flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Return to Campus Events</span>
+          <span>Return to Student Portal</span>
         </button>
       </div>
     );
@@ -220,39 +244,59 @@ export const EventDetailsPage: React.FC = () => {
   const isCompleted = event.status === 'COMPLETED';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 relative overflow-x-hidden transition-colors duration-200">
+      {/* Ambient HomePage Colorful Glows */}
+      <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[340px] bg-gradient-to-tr from-orange-500/15 via-indigo-500/10 to-purple-500/10 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
+
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800">
+      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[#09090b]/85 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link to="/" className="hidden sm:block">
+            <Link to="/" className="hidden sm:block group">
               <img
                 src="/logo.png"
                 alt="EventFlow"
-                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
               />
             </Link>
             <button
-              onClick={() => navigate('/')}
-              className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors py-2 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+              onClick={() => navigate('/portal')}
+              className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors py-2 px-3 rounded-xl hover:bg-orange-50/70 dark:hover:bg-orange-950/30"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Events</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-700 dark:text-zinc-300"
+            >
+              <Home className="w-3.5 h-3.5 text-orange-500" />
+              <span className="hidden sm:inline">Home</span>
+            </Link>
+
             <button
               onClick={handleShare}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors text-slate-700 dark:text-zinc-300"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors text-slate-700 dark:text-zinc-300"
               title="Share event link"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>{copiedLink ? 'Link Copied!' : 'Share'}</span>
             </button>
 
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+            </button>
+
             {currentUser ? (
-              <div className="text-right hidden sm:block">
+              <div className="text-right hidden sm:block pl-2 border-l border-slate-200 dark:border-zinc-800">
                 <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 block">
                   {currentUser.name}
                 </span>
@@ -262,8 +306,8 @@ export const EventDetailsPage: React.FC = () => {
               </div>
             ) : (
               <Link
-                to="/"
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 shadow-sm transition-all"
+                to="/signin"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 text-white text-xs font-bold hover:from-orange-500 hover:to-indigo-500 shadow-md shadow-orange-600/20 transition-all"
               >
                 Sign In
               </Link>
@@ -273,7 +317,7 @@ export const EventDetailsPage: React.FC = () => {
       </header>
 
       {/* Main Content Container */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8 relative z-10 animate-fade-up">
         {/* Hero Section */}
         <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#121217] shadow-sm">
           {/* Banner Image */}
@@ -515,15 +559,11 @@ export const EventDetailsPage: React.FC = () => {
                   type="button"
                   onClick={handleInitiateRegister}
                   disabled={isRegistering}
-                  className="w-full py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
                 >
                   <Ticket className="w-4 h-4" />
                   <span>
-                    {isRegistering
-                      ? 'Processing...'
-                      : isFree
-                      ? 'Get Free Ticket Now'
-                      : `Pay with bKash (৳${fee})`}
+                    {isRegistering ? 'Processing...' : 'Register Event'}
                   </span>
                 </button>
               )}
@@ -548,7 +588,10 @@ export const EventDetailsPage: React.FC = () => {
       {bkashPaymentSession && event && (
         <BkashPaymentModal
           isOpen={isBkashOpen}
-          onClose={() => setIsBkashOpen(false)}
+          onClose={() => {
+            setIsBkashOpen(false);
+            setBkashPaymentSession(null);
+          }}
           amount={bkashPaymentSession.amount}
           paymentId={bkashPaymentSession.paymentId}
           eventTitle={event.title}

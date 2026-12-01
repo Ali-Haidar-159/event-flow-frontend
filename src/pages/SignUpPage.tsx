@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Flame,
@@ -57,6 +57,10 @@ export const SignUpPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Event Flow | Student Sign Up';
+  }, []);
 
   // Toggle helpers
   const toggleHobby = (hobby: string) => {
@@ -177,15 +181,15 @@ export const SignUpPage: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Heading & Intro Text */}
-            <div className="lg:col-span-7 space-y-4 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/80 text-xs text-orange-700 dark:text-orange-400 font-mono font-semibold">
+            <div className="lg:col-span-7 space-y-4 text-center lg:text-left animate-fade-up">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/80 text-xs text-orange-700 dark:text-orange-400 font-mono font-semibold animate-soft-pulse">
                 <Sparkles className="w-3.5 h-3.5 text-orange-500" />
                 <span>Northern University Bangladesh</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
                 Create your student profile with{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 dark:from-orange-400 dark:via-orange-300 dark:to-indigo-400">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 dark:from-orange-400 dark:via-orange-300 dark:to-indigo-400 animate-gradient-x">
                   EventFlow
                 </span>
               </h1>
@@ -212,8 +216,8 @@ export const SignUpPage: React.FC = () => {
             </div>
 
             {/* Right: The High-Resolution Signup Image (Widescreen Glory) */}
-            <div className="lg:col-span-5">
-              <div className="relative group rounded-3xl overflow-hidden border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-[#121217]/95 shadow-xl p-4 sm:p-6 transition-all duration-300 hover:shadow-2xl">
+            <div className="lg:col-span-5 animate-fade-up">
+              <div className="relative group rounded-3xl overflow-hidden border border-slate-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-[#121217]/95 shadow-xl p-4 sm:p-6 transition-all duration-300 hover:shadow-2xl animate-float-slow">
                 <div className="absolute -inset-1 rounded-3xl bg-gradient-to-tr from-orange-500 to-indigo-600 opacity-20 blur-xl pointer-events-none" />
                 <img
                   src={signupImg}

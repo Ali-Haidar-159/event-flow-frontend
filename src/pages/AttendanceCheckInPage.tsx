@@ -17,14 +17,18 @@ import {
   Home,
   User,
   GraduationCap,
-  Layers
+  Layers,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { api } from '../services/api';
+import { useTheme } from '../context/ThemeContext';
 import { AttendanceResult } from '../types';
 
 export const AttendanceCheckInPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { isDarkMode, toggleTheme } = useTheme();
 
   const ticketIdFromUrl = searchParams.get('ticketId') || '';
   const eventIdFromUrl = searchParams.get('eventId') || '';
@@ -88,6 +92,7 @@ export const AttendanceCheckInPage: React.FC = () => {
 
   // Auto check-in if ticketId is provided in URL
   useEffect(() => {
+    document.title = 'Event Flow | QR Attendance Check-In';
     if (ticketIdFromUrl) {
       executeCheckIn(ticketIdFromUrl, eventIdFromUrl);
     }
@@ -124,27 +129,31 @@ export const AttendanceCheckInPage: React.FC = () => {
   })();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col transition-colors duration-200">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col transition-colors duration-200 relative overflow-hidden">
+      {/* Ambient HomePage Colorful Glows */}
+      <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[340px] bg-gradient-to-tr from-orange-500/15 via-indigo-500/10 to-purple-500/10 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
+
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#121217]/80 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 px-4 sm:px-6 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-white/85 dark:bg-[#09090b]/85 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800/80 px-4 sm:px-6 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
             to="/"
-            className="flex items-center gap-2 p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors"
+            className="flex items-center gap-2 p-2 rounded-xl text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="text-xs font-semibold hidden sm:inline">Back to Portal</span>
           </Link>
           <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800" />
           <div className="flex items-center gap-2.5">
-            <Link to="/" className="flex items-center">
+            <Link to="/" className="flex items-center group">
               <img
                 src="/logo.png"
                 alt="EventFlow"
-                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+                className="h-9 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
               />
             </Link>
-            <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50">
+            <span className="text-[10px] font-mono font-bold text-orange-600 dark:text-orange-400 px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/50 border border-orange-200/80 dark:border-orange-800/80 animate-soft-pulse">
               CHECK-IN
             </span>
           </div>
@@ -153,16 +162,23 @@ export const AttendanceCheckInPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Link
             to="/"
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all"
           >
-            <Home className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5 text-orange-500" />
             <span className="hidden sm:inline">Home</span>
           </Link>
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+          </button>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 max-w-xl mx-auto w-full">
+      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 max-w-xl mx-auto w-full relative z-10 animate-fade-up">
         <div className="w-full space-y-6">
 
           {/* Loading State */}

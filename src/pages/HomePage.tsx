@@ -139,6 +139,7 @@ export const HomePage: React.FC = () => {
   const [activeHubTab, setActiveHubTab] = useState<number>(0);
 
   useEffect(() => {
+    document.title = 'Event Flow | Campus Event Management';
     // Fetch live clubs
     api.getAllClubs()
       .then((data) => setClubs(data || []))
@@ -419,9 +420,9 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             {/* Left Column: Heading, Mini Description, Action CTAs */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+            <div className="lg:col-span-7 space-y-6 text-center lg:text-left animate-fade-up">
               {/* Eyebrow Pill */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/80 text-xs text-orange-700 dark:text-orange-400 font-mono font-semibold shadow-sm">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/80 text-xs text-orange-700 dark:text-orange-400 font-mono font-semibold shadow-sm animate-soft-pulse">
                 <Sparkles className="w-3.5 h-3.5 text-orange-500" />
                 <span>Next-Gen Campus Event Management Platform</span>
               </div>
@@ -429,7 +430,7 @@ export const HomePage: React.FC = () => {
               {/* Big Punchy Headline (HubSpot style) */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.12]">
                 With EventFlow, you{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 dark:from-orange-400 dark:via-orange-300 dark:to-indigo-300">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 dark:from-orange-400 dark:via-orange-300 dark:to-indigo-300 animate-gradient-x">
                   can have it all
                 </span>
               </h1>
@@ -482,8 +483,8 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Right Column: HubSpot-Style Product Dashboard Mockup Graphic */}
-            <div className="lg:col-span-5">
-              <div className="relative mx-auto max-w-md lg:max-w-none">
+            <div className="lg:col-span-5 animate-fade-up">
+              <div className="relative mx-auto max-w-md lg:max-w-none animate-float-slow">
                 {/* Decorative Blur Background */}
                 <div className="absolute -inset-1 rounded-3xl bg-gradient-to-tr from-orange-500 to-indigo-600 opacity-25 blur-2xl" />
 
@@ -741,7 +742,7 @@ export const HomePage: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="p-6 sm:p-7 rounded-3xl bg-slate-50 dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:shadow-xl transition-all flex flex-col justify-between group"
+                  className="p-6 sm:p-7 rounded-3xl bg-slate-50 dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div>
                     {/* Header */}

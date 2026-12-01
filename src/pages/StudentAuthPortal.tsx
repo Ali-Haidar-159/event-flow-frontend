@@ -31,9 +31,13 @@ import {
   QrCode,
   RefreshCw,
   Layers,
-  ExternalLink
+  ExternalLink,
+  Home,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import {
   Club,
@@ -57,12 +61,15 @@ interface StudentAuthPortalProps {
 
 export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab = 'signin' }) => {
   const { currentUser, setCurrentUser, loginUser, logoutUser } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   // Mode: 'signin' | 'signup'
-  const paramTab = searchParams.get('tab') as 'signin' | 'signup' | null;
-  const [tab, setTab] = useState<'signin' | 'signup'>(paramTab || defaultTab);
+  const paramTab = searchParams.get('tab');
+  const [tab, setTab] = useState<'signin' | 'signup'>(
+    paramTab === 'signup' ? 'signup' : paramTab === 'signin' ? 'signin' : defaultTab
+  );
 
   useEffect(() => {
     if (paramTab === 'signin' || paramTab === 'signup') {
@@ -71,6 +78,14 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
       setTab(defaultTab);
     }
   }, [paramTab, defaultTab]);
+
+  useEffect(() => {
+    document.title = currentUser
+      ? 'Event Flow | Student Portal'
+      : tab === 'signup'
+      ? 'Event Flow | Student Sign Up'
+      : 'Event Flow | Sign In';
+  }, [currentUser, tab]);
 
   // Sign In inputs
   const [loginEmail, setLoginEmail] = useState('');
@@ -105,13 +120,24 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
   const [regNotice, setRegNotice] = useState<string | null>(null);
 
   // Student Portal Navigation Tab: 'events' | 'clubs' | 'registrations' | 'profile'
-  const [studentPortalTab, setStudentPortalTab] = useState<'events' | 'clubs' | 'registrations' | 'profile'>('events');
+  const [studentPortalTab, setStudentPortalTab] = useState<'events' | 'clubs' | 'registrations' | 'profile'>(() => {
+    if (paramTab === 'clubs' || paramTab === 'registrations' || paramTab === 'profile' || paramTab === 'events') {
+      return paramTab;
+    }
+    return 'events';
+  });
+
+  useEffect(() => {
+    if (paramTab === 'clubs' || paramTab === 'registrations' || paramTab === 'profile' || paramTab === 'events') {
+      setStudentPortalTab(paramTab);
+    }
+  }, [paramTab]);
+
   const [myRegistrations, setMyRegistrations] = useState<StudentRegistrationRecord[]>([]);
   const [loadingRegistrations, setLoadingRegistrations] = useState(false);
   const [registrationSearchQuery, setRegistrationSearchQuery] = useState('');
   const [registrationAttendanceFilter, setRegistrationAttendanceFilter] = useState<'all' | 'attended' | 'upcoming'>('all');
 
-  const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const [clubSearchQuery, setClubSearchQuery] = useState('');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
@@ -159,9 +185,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
       api.getAllClubs()
         .then((fetchedClubs) => {
           setClubs(fetchedClubs);
-          if (fetchedClubs.length > 0) {
-            setSelectedClubId((prev) => prev || fetchedClubs[0].id);
-          }
         })
         .catch(() => {});
 
@@ -271,7 +294,10 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     setLoading(false);
 
     if (res.success && res.user) {
-      if (res.user.role === 'ADMIN') {
+      const redirectParam = searchParams.get('redirect');
+      if (redirectParam && redirectParam.startsWith('/') && !redirectParam.startsWith('//')) {
+        navigate(redirectParam, { replace: true });
+      } else if (res.user.role === 'ADMIN') {
         navigate('/admin');
       }
     } else {
@@ -518,7 +544,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     setIsTicketModalOpen(true);
   };
 
-  // Requirement 4: Filter clubs & active club selection for the "Clubs" tab
+  // Requirement 4: Filter clubs for the "Clubs" tab directory
   const filteredClubs = clubs.filter((c) => {
     const q = clubSearchQuery.toLowerCase();
     return (
@@ -528,55 +554,68 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     );
   });
 
-  const activeClub = clubs.find((c) => c.id === selectedClubId) || (clubs.length > 0 ? clubs[0] : null);
-  const activeClubEvents = activeClub
-    ? events.filter((e) => e.clubId === activeClub.id && (e.status === 'PUBLISHED' || e.status === 'COMPLETED'))
-    : [];
-
   // If user is already logged in, show student dashboard or admin redirect
   if (currentUser) {
     const isAdmin = currentUser.role === 'ADMIN';
 
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8">
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8 relative overflow-x-hidden transition-colors duration-200">
+        {/* Ambient HomePage Colorful Glows */}
+        <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[340px] bg-gradient-to-tr from-orange-500/15 via-indigo-500/10 to-purple-500/10 blur-[140px] rounded-full pointer-events-none" />
+        <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
+
         {/* Top Navbar */}
-        <div className="max-w-6xl mx-auto flex items-center justify-between pb-6 border-b border-slate-200 dark:border-zinc-800">
+        <div className="max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
           <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500 hover:text-indigo-600 dark:text-zinc-400 transition-colors"
-              title="Return to Home"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <Link to="/" className="flex-shrink-0">
+            <Link to="/" className="flex-shrink-0 group">
               <img
                 src="/logo.png"
                 alt="EventFlow"
-                className="h-10 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm"
+                className="h-10 sm:h-11 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
               />
             </Link>
-            <div>
-              <h1 className="text-lg font-bold">Northern University Bangladesh - Student Portal</h1>
+            <div className="pl-2.5 border-l border-slate-200 dark:border-zinc-800">
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight">
+                Event Flow{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-indigo-600 dark:from-orange-400 dark:to-indigo-400">
+                  • Student Portal
+                </span>
+              </h1>
               <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
-                Logged in as: <strong className="text-indigo-600 dark:text-indigo-400">{currentUser.name}</strong> ({currentUser.email})
+                Logged in as: <strong className="text-orange-600 dark:text-orange-400">{currentUser.name}</strong> ({currentUser.email})
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
+            >
+              <Home className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
+              <span>Home</span>
+            </Link>
+
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+            </button>
+
             {isAdmin && (
               <Link
                 to="/admin"
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-medium text-xs hover:bg-indigo-700 transition-colors flex items-center gap-1.5 shadow-md shadow-indigo-600/20"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-semibold text-xs transition-all flex items-center gap-1.5 shadow-md shadow-orange-600/20"
               >
                 <Shield className="w-4 h-4" />
-                <span>Go to Admin Dashboard</span>
+                <span>Admin Dashboard</span>
               </Link>
             )}
             <button
               onClick={logoutUser}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-all"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Log Out</span>
@@ -585,8 +624,8 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
         </div>
 
         {regNotice && (
-          <div className="max-w-6xl mx-auto mt-4 p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-800 dark:text-indigo-300 flex items-center gap-2 animate-in fade-in">
-            <Ticket className="w-4 h-4 flex-shrink-0 text-indigo-600" />
+          <div className="max-w-6xl mx-auto relative z-10 mt-4 p-3.5 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-xs text-orange-800 dark:text-orange-300 flex items-center gap-2 animate-fade-up">
+            <Ticket className="w-4 h-4 flex-shrink-0 text-orange-600" />
             <span>{regNotice}</span>
           </div>
         )}
@@ -594,13 +633,13 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
 
 
         {/* Navigation Tabs for Logged-In Student */}
-        <div className="max-w-6xl mx-auto mt-6 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+        <div className="max-w-6xl mx-auto relative z-10 mt-6 flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 pb-3">
           <button
             onClick={() => setStudentPortalTab('events')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               studentPortalTab === 'events'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <Calendar className="w-4 h-4" />
@@ -609,15 +648,19 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
 
           <button
             onClick={() => setStudentPortalTab('clubs')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               studentPortalTab === 'clubs'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <Building className="w-4 h-4" />
             <span>Clubs</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-indigo-500/20 text-indigo-600 dark:text-indigo-400">
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              studentPortalTab === 'clubs'
+                ? 'bg-white/20 text-white'
+                : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+            }`}>
               {clubs.length}
             </span>
           </button>
@@ -628,20 +671,20 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               setStudentPortalTab('registrations');
               loadMyRegistrations();
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               studentPortalTab === 'registrations'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <Ticket className="w-4 h-4" />
             <span>My Events & Attendance</span>
             {myRegistrations.length > 0 && (
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                   studentPortalTab === 'registrations'
                     ? 'bg-white/20 text-white'
-                    : 'bg-indigo-500/20 text-indigo-600 dark:text-indigo-400'
+                    : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
                 }`}
               >
                 {myRegistrations.length}
@@ -651,15 +694,19 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
 
           <button
             onClick={() => setStudentPortalTab('profile')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               studentPortalTab === 'profile'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <UserIcon className="w-4 h-4" />
             <span>My Student Profile</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              studentPortalTab === 'profile'
+                ? 'bg-white/20 text-white'
+                : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+            }`}>
               Active
             </span>
           </button>
@@ -769,50 +816,46 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
       )}
 
       {/* ============================================================== */}
-      {/* REQUIREMENT 4: CLUBS TAB (ALL CLUBS, DETAILS & PUBLISHED/COMPLETED EVENTS) */}
+      {/* REQUIREMENT 3: CLUBS LIST ONLY (CLICK OPENS DEDICATED /clubs/:id PAGE) */}
       {/* ============================================================== */}
       {studentPortalTab === 'clubs' && (
-        <div className="max-w-6xl mx-auto mt-8 space-y-8">
+        <div className="max-w-6xl mx-auto relative z-10 mt-8 space-y-6 animate-fade-up">
           {/* Header with Search */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Building className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              <h2 className="text-xl font-extrabold flex items-center gap-2">
+                <Building className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                 <span>University Clubs Directory</span>
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50">
+                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60">
                   {clubs.length} Clubs
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono mt-1">
-                Click on any club name below to inspect its details and view all published & completed events.
+                Click on any club below to view its details, events, price & date filters in a dedicated page.
               </p>
             </div>
 
             <div className="w-full sm:w-80 relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-orange-500/80" />
               <input
                 type="text"
                 value={clubSearchQuery}
                 onChange={(e) => setClubSearchQuery(e.target.value)}
                 placeholder="Search clubs by name or moderator..."
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 outline-none shadow-sm transition-all"
               />
             </div>
           </div>
 
-          {/* Club Selector List: All Club Names */}
+          {/* Clubs Directory Grid */}
           <div>
-            <label className="block text-xs font-mono font-semibold uppercase text-slate-400 mb-2.5">
-              ALL CLUBS (CLICK TO SELECT)
-            </label>
             {filteredClubs.length === 0 ? (
-              <div className="p-8 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+              <div className="p-10 text-center bg-white/90 dark:bg-[#121217]/90 rounded-3xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
                 No clubs found matching your search.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredClubs.map((club) => {
-                  const isSelected = activeClub?.id === club.id;
                   const clubEventsCount = events.filter(
                     (e) => e.clubId === club.id && (e.status === 'PUBLISHED' || e.status === 'COMPLETED')
                   ).length;
@@ -821,42 +864,40 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                     <button
                       key={club.id}
                       type="button"
-                      onClick={() => setSelectedClubId(club.id)}
-                      className={`p-3.5 rounded-2xl text-left border transition-all flex items-center gap-3 w-full group ${
-                        isSelected
-                          ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 dark:border-indigo-500 shadow-sm ring-2 ring-indigo-500/20'
-                          : 'bg-white dark:bg-[#121217] border-slate-200 dark:border-zinc-800 hover:border-indigo-400 dark:hover:border-zinc-700'
-                      }`}
+                      onClick={() => navigate(`/clubs/${club.id}`)}
+                      className="p-5 rounded-3xl text-left bg-white/95 dark:bg-[#121217]/95 backdrop-blur-sm border border-slate-200/80 dark:border-zinc-800/80 hover:border-orange-500/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4 w-full group relative overflow-hidden"
                     >
-                      {club.profileImage ? (
-                        <img
-                          src={club.profileImage}
-                          alt={club.name}
-                          className="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700"
-                        />
-                      ) : (
-                        <div
-                          className={`w-10 h-10 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 ${
-                            isSelected
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-slate-100 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400'
-                          }`}
-                        >
-                          {club.name.slice(0, 2).toUpperCase()}
+                      <div className="absolute top-0 right-0 w-28 h-28 bg-gradient-to-br from-orange-500/10 to-indigo-500/10 rounded-full blur-2xl pointer-events-none group-hover:from-orange-500/20 group-hover:to-indigo-500/20 transition-all" />
+
+                      <div className="flex items-start gap-3.5 relative z-10">
+                        {club.profileImage ? (
+                          <img
+                            src={club.profileImage}
+                            alt={club.name}
+                            className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700 ring-2 ring-orange-500/20 shadow-sm"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-orange-500 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-md shadow-orange-500/20">
+                            {club.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h4 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                            {club.name}
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                            {club.description || 'Official university club organizing campus workshops, seminars & competitions.'}
+                          </p>
                         </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <h4
-                          className={`font-bold text-xs truncate group-hover:underline ${
-                            isSelected
-                              ? 'text-indigo-700 dark:text-indigo-300'
-                              : 'text-slate-900 dark:text-zinc-100'
-                          }`}
-                        >
-                          {club.name}
-                        </h4>
-                        <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 block truncate">
-                          {clubEventsCount} {clubEventsCount === 1 ? 'event' : 'events'} (published/completed)
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 relative z-10">
+                        <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/40">
+                          {clubEventsCount} {clubEventsCount === 1 ? 'Event' : 'Events'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                          <span>View Club</span>
+                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                         </span>
                       </div>
                     </button>
@@ -865,108 +906,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               </div>
             )}
           </div>
-
-          {/* Selected Club Details & Events Display */}
-          {activeClub && (
-            <div className="space-y-6 pt-2">
-              {/* Active Club Details Card */}
-              <div className="p-6 rounded-3xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 shadow-sm relative overflow-hidden">
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
-                  <div className="flex items-start gap-4">
-                    {activeClub.profileImage ? (
-                      <img
-                        src={activeClub.profileImage}
-                        alt={activeClub.name}
-                        className="w-20 h-20 rounded-2xl object-cover ring-2 ring-indigo-500/30 shadow-md shrink-0"
-                      />
-                    ) : (
-                      <div className="w-20 h-20 rounded-2xl bg-indigo-600 text-white font-bold text-2xl flex items-center justify-center shadow-lg shadow-indigo-600/30 shrink-0">
-                        {activeClub.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-xl font-bold text-slate-900 dark:text-zinc-100">
-                          {activeClub.name}
-                        </h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/50">
-                          Official Club
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed max-w-2xl">
-                        {activeClub.description || 'Official student organization registered at the university.'}
-                      </p>
-                      <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-mono text-slate-500 dark:text-zinc-400">
-                        <div className="flex items-center gap-1.5">
-                          <Shield className="w-4 h-4 text-indigo-500 shrink-0" />
-                          <span>Club Moderator: <strong>{activeClub.admin || 'Office of Student Affairs'}</strong></span>
-                        </div>
-                        {activeClub.createdAt && (
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
-                            <span>Established: {new Date(activeClub.createdAt).toLocaleDateString()}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Stats pill */}
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800/80 text-center shrink-0 min-w-[150px]">
-                    <span className="text-[10px] font-mono text-slate-400 uppercase block font-semibold">
-                      ACTIVITIES
-                    </span>
-                    <strong className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 block mt-0.5 font-mono">
-                      {activeClubEvents.length}
-                    </strong>
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 block">
-                      Published & Completed
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Events under this Club */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold flex items-center gap-2">
-                      <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                      <span>Events by {activeClub.name}</span>
-                      <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
-                        {activeClubEvents.length} Events
-                      </span>
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
-                      Showing all published and completed events organized by {activeClub.name}
-                    </p>
-                  </div>
-                </div>
-
-                {activeClubEvents.length === 0 ? (
-                  <div className="p-12 text-center bg-white dark:bg-[#121217] rounded-3xl border border-slate-200 dark:border-zinc-800 space-y-2">
-                    <p className="text-sm font-semibold text-slate-700 dark:text-zinc-300">
-                      No published or completed events yet
-                    </p>
-                    <p className="text-xs text-slate-400 font-mono max-w-sm mx-auto">
-                      This club currently does not have any published or completed activities. Check back later for upcoming announcements!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {activeClubEvents.map((evt) => (
-                      <SimplifiedEventCard
-                        key={evt.id}
-                        event={evt}
-                        club={activeClub}
-                        onClick={() => handleCardClick(evt)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -1638,35 +1577,77 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     );
   }
 
-  // Not logged in: Show the single Login & Sign Up page for students and club admins
+  // Not logged in: Show the colorful HomePage-themed Login & Sign Up page
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center p-4 py-8">
-      <div className={`w-full ${tab === 'signup' ? 'max-w-2xl' : 'max-w-md'} transition-all`}>
-        {/* Top Back Navigation */}
-        <div className="flex items-center justify-between mb-4 px-1">
-          <Link
-            to="/"
-            className="text-xs font-mono text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>&larr; Back to Home</span>
-          </Link>
-        </div>
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 flex flex-col font-sans transition-colors duration-200 relative overflow-hidden">
+      {/* Ambient Home-Style Colorful Glows */}
+      <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[360px] bg-gradient-to-tr from-orange-500/20 via-indigo-500/15 to-purple-500/15 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-[550px] h-[340px] bg-gradient-to-br from-indigo-500/15 via-pink-500/10 to-orange-500/15 blur-[140px] rounded-full pointer-events-none" />
 
+      {/* Top Navbar matching HomePage */}
+      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/85 dark:bg-[#09090b]/85 border-b border-slate-200/80 dark:border-zinc-800/80 transition-colors">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-3 group">
+            <img
+              src="/logo.png"
+              alt="EventFlow"
+              className="h-10 w-auto object-contain rounded-xl bg-white/95 px-2 py-0.5 shadow-sm group-hover:scale-105 transition-transform"
+            />
+            <span className="text-[11px] text-slate-400 font-mono hidden sm:inline pl-2.5 border-l border-slate-200 dark:border-zinc-800">
+              Student & Club Portal
+            </span>
+          </Link>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/"
+              className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-orange-600 dark:hover:text-orange-400 flex items-center gap-1.5 transition-colors px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800/60"
+            >
+              <Home className="w-3.5 h-3.5 text-orange-500" />
+              <span>Home</span>
+            </Link>
+
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            >
+              {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+            </button>
+
+            <Link
+              to="/signup"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-orange-600/20 transition-all"
+            >
+              Sign Up Free
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-center p-4 py-8 relative z-10">
+      <div className={`w-full ${tab === 'signup' ? 'max-w-2xl' : 'max-w-md'} transition-all animate-fade-up`}>
         {/* Header Branding */}
-        <div className="text-center mb-6">
-          <img
-            src="/logo.png"
-            alt="EventFlow"
-            className="h-16 w-auto mx-auto mb-3 object-contain rounded-2xl bg-white/95 px-3.5 py-1.5 shadow-md border border-slate-200/80 dark:border-zinc-800"
-          />
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-mono">
-            Student & Club Moderator Sign In
+        <div className="text-center mb-6 space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200/80 dark:border-orange-800/80 text-[11px] text-orange-700 dark:text-orange-400 font-mono font-semibold shadow-sm animate-soft-pulse">
+            <Sparkles className="w-3 h-3 text-orange-500" />
+            <span>Northern University Bangladesh</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+            Welcome to{' '}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 dark:from-orange-400 dark:via-orange-300 dark:to-indigo-400 animate-gradient-x">
+              EventFlow
+            </span>
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+            Student & Club Moderator Portal Sign In
           </p>
         </div>
 
-        {/* Card */}
-        <div className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        {/* Card with gradient glow */}
+        <div className="relative group">
+          <div className="absolute -inset-0.5 rounded-[26px] bg-gradient-to-r from-orange-500 via-pink-500 to-indigo-600 opacity-25 blur-md group-hover:opacity-40 transition-opacity pointer-events-none" />
+          <div className="relative bg-white/95 dark:bg-[#121217]/95 backdrop-blur-xl border border-slate-200/90 dark:border-zinc-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl">
           {/* Header Title & Sign Up Link */}
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3 mb-6">
             <span className="text-xs font-bold font-mono uppercase tracking-wider text-orange-600 dark:text-orange-400">
@@ -1701,14 +1682,14 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                   EMAIL ADDRESS
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-orange-500/80" />
                   <input
                     type="email"
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="student@gmail.com or moderator@gmail.com"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 outline-none transition-all"
                   />
                 </div>
               </div>
@@ -1718,13 +1699,13 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                   PASSWORD
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-indigo-500/80" />
                   <input
                     type="password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="••••••••••••"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-indigo-500/40 outline-none"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 outline-none transition-all"
                   />
                 </div>
               </div>
@@ -1732,10 +1713,10 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-orange-600/25 transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 hover:scale-[1.01]"
               >
                 <span>{loading ? 'Logging in...' : 'Sign In'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             </form>
           ) : (
@@ -1954,15 +1935,22 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-md shadow-indigo-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-orange-600/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 <span>{loading ? 'Submitting to Registration...' : 'Complete Student Sign Up'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
           )}
+          </div>
         </div>
       </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="py-5 border-t border-slate-200/80 dark:border-zinc-800/80 text-center text-[11px] text-slate-400 font-mono relative z-10">
+        <span>© {new Date().getFullYear()} Northern University Bangladesh • EventFlow Platform</span>
+      </footer>
     </div>
   );
 };

@@ -30,7 +30,8 @@ import {
   GraduationCap,
   Phone,
   Sun,
-  Moon
+  Moon,
+  Home
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -118,6 +119,9 @@ export const SuperAdminPortal: React.FC = () => {
   };
 
   useEffect(() => {
+    document.title = superAdmin
+      ? 'Event Flow | Super Admin Dashboard'
+      : 'Event Flow | Super Admin Login';
     if (superAdmin) {
       loadDashboardData();
     }
@@ -554,25 +558,32 @@ export const SuperAdminPortal: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8 relative overflow-x-hidden transition-colors duration-200">
+      {/* Ambient HomePage Colorful Glows */}
+      <div className="absolute top-0 left-1/3 -translate-x-1/2 w-[700px] h-[340px] bg-gradient-to-tr from-orange-500/15 via-indigo-500/10 to-purple-500/10 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
+
       {/* Top Header */}
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-zinc-800">
+      <div className="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
         <div className="flex items-center gap-4">
-          <Link to="/" className="flex-shrink-0 hidden sm:block">
+          <Link to="/" className="flex-shrink-0 hidden sm:block group">
             <img
               src="/logo.png"
               alt="EventFlow"
-              className="h-11 w-auto object-contain rounded-xl bg-white/95 px-2.5 py-1 shadow-sm border border-slate-200/80 dark:border-zinc-800"
+              className="h-11 w-auto object-contain rounded-xl bg-white/95 px-2.5 py-1 shadow-sm border border-slate-200/80 dark:border-zinc-800 group-hover:scale-105 transition-transform"
             />
           </Link>
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border border-orange-200/80 dark:border-orange-800/80 uppercase animate-soft-pulse">
                 University Registrar Console
               </span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Super Admin Dashboard
+            <h1 className="text-2xl font-extrabold tracking-tight">
+              Super Admin{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-indigo-600 dark:from-orange-400 dark:to-indigo-400">
+                Dashboard
+              </span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
               Institution-wide governance: Clubs Directory, Administrator Assignment, and Events Management.
@@ -580,17 +591,31 @@ export const SuperAdminPortal: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setIsCreateClubOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-orange-600/25 transition-all flex items-center gap-1.5 hover:scale-[1.02]"
           >
             <Plus className="w-4 h-4" />
             <span>Create New Club</span>
           </button>
+          <Link
+            to="/"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
+          >
+            <Home className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
+            <span>Home</span>
+          </Link>
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+          >
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+          </button>
           <button
             onClick={handleLogout}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-all"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -599,27 +624,27 @@ export const SuperAdminPortal: React.FC = () => {
       </div>
 
       {actionMessage && (
-        <div className="max-w-7xl mx-auto mt-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-in fade-in">
+        <div className="max-w-7xl mx-auto relative z-10 mt-4 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 animate-fade-up">
           <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
           <span>{actionMessage}</span>
         </div>
       )}
 
-      {/* Main Navigation Tabs: Clubs vs Events (Requirement 3: events namer akta option add koro) */}
-      <div className="max-w-7xl mx-auto mt-6">
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+      {/* Main Navigation Tabs: Clubs vs Events */}
+      <div className="max-w-7xl mx-auto relative z-10 mt-6">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 pb-3">
           <button
             onClick={() => setActiveTab('clubs')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               activeTab === 'clubs'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <Building className="w-4 h-4" />
             <span>Clubs Directory</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeTab === 'clubs' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              activeTab === 'clubs' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
             }`}>
               {clubs.length}
             </span>
@@ -627,16 +652,16 @@ export const SuperAdminPortal: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('events')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               activeTab === 'events'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <Calendar className="w-4 h-4" />
             <span>All University Events</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeTab === 'events' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              activeTab === 'events' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
             }`}>
               {events.length}
             </span>
@@ -645,16 +670,16 @@ export const SuperAdminPortal: React.FC = () => {
           {/* Requirement 2: (i) student list dekha jabe (normal user only) */}
           <button
             onClick={() => setActiveTab('students')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               activeTab === 'students'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <GraduationCap className="w-4 h-4" />
             <span>Registered Students</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeTab === 'students' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              activeTab === 'students' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
             }`}>
               {studentsList.length}
             </span>
@@ -663,16 +688,16 @@ export const SuperAdminPortal: React.FC = () => {
           {/* Requirement 2: (ii) admin list (admin der name and club dekha jabe) */}
           <button
             onClick={() => setActiveTab('admins')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
               activeTab === 'admins'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
             <UserCheck className="w-4 h-4" />
             <span>Club Administrators</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-              activeTab === 'admins' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-zinc-700'
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+              activeTab === 'admins' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
             }`}>
               {adminsList.length}
             </span>
