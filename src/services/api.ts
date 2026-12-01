@@ -105,11 +105,11 @@ class ApiService {
 
   async updateClub(
     clubId: string,
-    data: { name?: string; description?: string; admin?: string }
+    data: { name?: string; description?: string; admin?: string } | FormData
   ): Promise<Club> {
     return this.request<Club>(`/clubs/update-club?clubId=${encodeURIComponent(clubId)}`, {
       method: 'PUT',
-      body: JSON.stringify(data),
+      body: data instanceof FormData ? data : JSON.stringify(data),
     });
   }
 
@@ -186,6 +186,12 @@ class ApiService {
 
   async getAllAdmins(): Promise<UserWithDetails[]> {
     return this.request<UserWithDetails[]>('/clubs/all-admins');
+  }
+
+  async deleteUser(userId: string): Promise<User> {
+    return this.request<User>(`/clubs/delete-user?userId=${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    });
   }
 
   async getStudentProfile(query: { userId?: string; email?: string }): Promise<UserWithDetails> {
