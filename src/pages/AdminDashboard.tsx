@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Shield,
@@ -26,9 +26,10 @@ import {
   CheckSquare,
   Square,
   QrCode,
-  Home,
   Sun,
-  Moon
+  Moon,
+  Menu,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -95,6 +96,29 @@ export const AdminDashboard: React.FC = () => {
   const [formLoading, setFormLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Header Menu dropdown state
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const loadData = async () => {
     setLoading(true);
@@ -365,7 +389,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
 
       {/* Top Header */}
-      <div className="max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
+      <div className="max-w-6xl mx-auto relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
         <div className="flex items-center gap-4">
           <Link to="/" className="flex-shrink-0 hidden sm:block group">
             <img
@@ -393,27 +417,12 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsAttendanceModalOpen(true)}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
-          >
-            <QrCode className="w-4 h-4 text-orange-600 dark:text-orange-400" />
-            <span>Scan Attendance</span>
-          </button>
-          <button
-            onClick={handleOpenCreate}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-orange-600/25 transition-all flex items-center gap-1.5 hover:scale-[1.02]"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Event</span>
-          </button>
           <Link
-            to="/"
+            to="/portal"
             className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs transition-all font-semibold flex items-center gap-1.5 shadow-sm"
           >
-            <Home className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
-            <span>Home</span>
+            <GraduationCap className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
+            <span>Student Portal</span>
           </Link>
           <button
             onClick={toggleTheme}
@@ -422,13 +431,74 @@ export const AdminDashboard: React.FC = () => {
           >
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
           </button>
-          <button
-            onClick={() => { logoutUser(); navigate('/'); }}
-            className="p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-            title="Sign Out"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+
+          {/* Menu Dropdown: Create Event, Scan Attendance, Log Out */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-expanded={isMenuOpen}
+              aria-haspopup="menu"
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm ${
+                isMenuOpen
+                  ? 'border-orange-500/60 bg-orange-50/80 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
+                  : 'border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-slate-700 dark:text-zinc-200 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30'
+              }`}
+            >
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-56 rounded-2xl bg-white/95 dark:bg-[#121217]/95 backdrop-blur-xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl p-1.5 z-50 animate-fade-up"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    handleOpenCreate();
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create Event</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsAttendanceModalOpen(true);
+                  }}
+                  className="w-full mt-1 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors"
+                >
+                  <QrCode className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                  <span>Scan Attendance</span>
+                </button>
+
+                <div className="my-1.5 border-t border-slate-100 dark:border-zinc-800" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    logoutUser();
+                    navigate('/');
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Log Out</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

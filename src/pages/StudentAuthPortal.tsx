@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
   Flame,
@@ -34,7 +34,9 @@ import {
   ExternalLink,
   Home,
   Sun,
-  Moon
+  Moon,
+  Menu,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -51,9 +53,11 @@ import {
   StudentRegistrationRecord
 } from '../types';
 import { SimplifiedEventCard } from '../components/events/SimplifiedEventCard';
+import { CategoryEventSections } from '../components/events/CategoryEventSections';
 import { EventDetailsModal } from '../components/events/EventDetailsModal';
 import { BkashPaymentModal } from '../components/payment/BkashPaymentModal';
 import { EventTicketModal } from '../components/ticket/EventTicketModal';
+import { getRecommendedEvents } from '../utils/eventRecommendations';
 
 interface StudentAuthPortalProps {
   defaultTab?: 'signin' | 'signup';
@@ -119,16 +123,28 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
   const [selectedEventForReg, setSelectedEventForReg] = useState<BackendEvent | null>(null);
   const [regNotice, setRegNotice] = useState<string | null>(null);
 
-  // Student Portal Navigation Tab: 'events' | 'clubs' | 'registrations' | 'profile'
-  const [studentPortalTab, setStudentPortalTab] = useState<'events' | 'clubs' | 'registrations' | 'profile'>(() => {
-    if (paramTab === 'clubs' || paramTab === 'registrations' || paramTab === 'profile' || paramTab === 'events') {
+  // Student Portal Navigation Tab: 'events' | 'recommended' | 'clubs' | 'registrations' | 'profile'
+  const [studentPortalTab, setStudentPortalTab] = useState<'events' | 'recommended' | 'clubs' | 'registrations' | 'profile'>(() => {
+    if (
+      paramTab === 'recommended' ||
+      paramTab === 'clubs' ||
+      paramTab === 'registrations' ||
+      paramTab === 'profile' ||
+      paramTab === 'events'
+    ) {
       return paramTab;
     }
     return 'events';
   });
 
   useEffect(() => {
-    if (paramTab === 'clubs' || paramTab === 'registrations' || paramTab === 'profile' || paramTab === 'events') {
+    if (
+      paramTab === 'recommended' ||
+      paramTab === 'clubs' ||
+      paramTab === 'registrations' ||
+      paramTab === 'profile' ||
+      paramTab === 'events'
+    ) {
       setStudentPortalTab(paramTab);
     }
   }, [paramTab]);
@@ -164,6 +180,27 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
   const [generatedTicket, setGeneratedTicket] = useState<TicketInfo | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const loadMyRegistrations = async () => {
     if (!currentUser?.id) return;
@@ -544,6 +581,16 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     setIsTicketModalOpen(true);
   };
 
+  // Personalized Event Recommendations from Student Profile (hobbies, interests, preferredTags, bio, department)
+  const recommendedEvents = useMemo(() => {
+    const confirmedEventIds = new Set(
+      myRegistrations
+        .filter((r) => r.status === 'CONFIRMED')
+        .map((r) => r.eventId)
+    );
+    return getRecommendedEvents(currentUser, events, clubs, confirmedEventIds, 12);
+  }, [currentUser, events, clubs, myRegistrations]);
+
   // Requirement 4: Filter clubs for the "Clubs" tab directory
   const filteredClubs = clubs.filter((c) => {
     const q = clubSearchQuery.toLowerCase();
@@ -565,7 +612,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
         <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
 
         {/* Top Navbar */}
-        <div className="max-w-6xl mx-auto relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
+        <div className="max-w-6xl mx-auto relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex-shrink-0 group">
               <img
@@ -588,14 +635,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              to="/"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
-            >
-              <Home className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
-              <span>Home</span>
-            </Link>
-
             <button
               onClick={toggleTheme}
               aria-label="Toggle theme"
@@ -613,13 +652,103 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                 <span>Admin Dashboard</span>
               </Link>
             )}
-            <button
-              onClick={logoutUser}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-all"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out</span>
-            </button>
+
+            {/* Menu Dropdown: My Student Profile, Clubs, Log Out */}
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-expanded={isMenuOpen}
+                aria-haspopup="menu"
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm ${
+                  isMenuOpen || studentPortalTab === 'profile' || studentPortalTab === 'clubs'
+                    ? 'border-orange-500/60 bg-orange-50/80 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
+                    : 'border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-slate-700 dark:text-zinc-200 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30'
+                }`}
+              >
+                <Menu className="w-3.5 h-3.5" />
+                <span>Menu</span>
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 rounded-2xl bg-white/95 dark:bg-[#121217]/95 backdrop-blur-xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl p-1.5 z-50 animate-fade-up"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStudentPortalTab('profile');
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                      studentPortalTab === 'profile'
+                        ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <UserIcon className="w-4 h-4" />
+                      <span>My Student Profile</span>
+                    </span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                        studentPortalTab === 'profile'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      Active
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setStudentPortalTab('clubs');
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full mt-1 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                      studentPortalTab === 'clubs'
+                        ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Building className="w-4 h-4" />
+                      <span>Clubs</span>
+                    </span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                        studentPortalTab === 'clubs'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                      }`}
+                    >
+                      {clubs.length}
+                    </span>
+                  </button>
+
+                  <div className="my-1.5 border-t border-slate-100 dark:border-zinc-800" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsMenuOpen(false);
+                      logoutUser();
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Log Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -647,22 +776,26 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
           </button>
 
           <button
-            onClick={() => setStudentPortalTab('clubs')}
+            onClick={() => setStudentPortalTab('recommended')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              studentPortalTab === 'clubs'
+              studentPortalTab === 'recommended'
                 ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
                 : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
             }`}
           >
-            <Building className="w-4 h-4" />
-            <span>Clubs</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              studentPortalTab === 'clubs'
-                ? 'bg-white/20 text-white'
-                : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            }`}>
-              {clubs.length}
-            </span>
+            <Sparkles className="w-4 h-4" />
+            <span>Recommended Events</span>
+            {recommendedEvents.length > 0 && (
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                  studentPortalTab === 'recommended'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                }`}
+              >
+                {recommendedEvents.length}
+              </span>
+            )}
           </button>
 
           {/* Requirement 2: My Events & Attendance Tab */}
@@ -690,25 +823,6 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                 {myRegistrations.length}
               </span>
             )}
-          </button>
-
-          <button
-            onClick={() => setStudentPortalTab('profile')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              studentPortalTab === 'profile'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <UserIcon className="w-4 h-4" />
-            <span>My Student Profile</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              studentPortalTab === 'profile'
-                ? 'bg-white/20 text-white'
-                : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-            }`}>
-              Active
-            </span>
           </button>
         </div>
 
@@ -797,21 +911,54 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                   : 'No events found matching your search criteria.'}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredPublishedEvents.map((evt) => {
-                  const hostingClub = clubs.find((c) => c.id === evt.clubId);
-                  return (
-                    <SimplifiedEventCard
-                      key={evt.id}
-                      event={evt}
-                      club={hostingClub}
-                      onClick={() => handleCardClick(evt)}
-                    />
-                  );
-                })}
-              </div>
+              <CategoryEventSections
+                events={filteredPublishedEvents}
+                clubs={clubs}
+                onSelectEvent={handleCardClick}
+              />
             )}
           </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* PERSONALIZED RECOMMENDED EVENTS TAB                            */}
+      {/* ============================================================== */}
+      {studentPortalTab === 'recommended' && (
+        <div className="max-w-6xl mx-auto relative z-10 mt-8 space-y-6 animate-fade-up">
+          {recommendedEvents.length === 0 ? (
+            <div className="p-10 text-center bg-white/95 dark:bg-[#121217]/95 rounded-3xl border border-slate-200 dark:border-zinc-800 space-y-3">
+              <Sparkles className="w-8 h-8 text-orange-500 mx-auto opacity-80" />
+              <p className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                No matching recommendations found yet.
+              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono max-w-md mx-auto">
+                Update your hobbies, technical interests, preferred event categories, or bio in your profile to get sharper personalized picks.
+              </p>
+              <button
+                type="button"
+                onClick={() => setStudentPortalTab('profile')}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 text-white text-xs font-bold shadow-md hover:opacity-95 transition-opacity"
+              >
+                Update Profile Preferences
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {recommendedEvents.map((rec) => {
+                const hostingClub = clubs.find((c) => c.id === rec.event.clubId);
+                return (
+                  <SimplifiedEventCard
+                    key={rec.event.id}
+                    event={rec.event}
+                    club={hostingClub}
+                    matchPercent={rec.matchPercent}
+                    onClick={() => handleCardClick(rec.event)}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

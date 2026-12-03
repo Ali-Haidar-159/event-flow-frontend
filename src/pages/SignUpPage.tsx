@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, Navigate } from 'react-router-dom';
 import {
   Flame,
   ArrowLeft,
@@ -34,7 +34,7 @@ import {
 import signupImg from '../assets/signup_image.png';
 
 export const SignUpPage: React.FC = () => {
-  const { loginUser } = useAuth();
+  const { currentUser, isAuthChecking, loginUser } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -61,6 +61,10 @@ export const SignUpPage: React.FC = () => {
   useEffect(() => {
     document.title = 'Event Flow | Student Sign Up';
   }, []);
+
+  if (!isAuthChecking && currentUser) {
+    return <Navigate to={currentUser.role === 'ADMIN' ? '/admin' : '/portal'} replace />;
+  }
 
   // Toggle helpers
   const toggleHobby = (hobby: string) => {
@@ -149,13 +153,6 @@ export const SignUpPage: React.FC = () => {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-orange-600 dark:hover:text-orange-400 flex items-center gap-1.5 transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Home</span>
-            </Link>
 
             <button
               onClick={toggleTheme}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link, Navigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Calendar,
@@ -13,16 +13,15 @@ import {
   CheckCircle2,
   Share2,
   Tag,
-  Flame,
+  Trash2,
   Sparkles,
-  Home,
   Sun,
   Moon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
-import { BackendEvent, Club, TicketInfo } from '../types';
+import { BackendEvent, Club, EventStatus, TicketInfo } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { BkashPaymentModal } from '../components/payment/BkashPaymentModal';
 import { EventTicketModal } from '../components/ticket/EventTicketModal';
@@ -30,13 +29,22 @@ import { EventTicketModal } from '../components/ticket/EventTicketModal';
 export const EventDetailsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { currentUser, isAuthChecking } = useAuth();
+  const location = useLocation();
+  const { currentUser, superAdmin, isAuthChecking } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
+
+  const navState = (location.state as { from?: string; backTo?: string } | null) || null;
+  const isSuperAdminView = Boolean(superAdmin) && (!currentUser || navState?.from === 'super-admin');
+  const backTarget = isSuperAdminView ? (navState?.backTo || '/super-admin?tab=events') : '/portal';
 
   const [event, setEvent] = useState<BackendEvent | null>(null);
   const [club, setClub] = useState<Club | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Super Admin governance state
+  const [govUpdating, setGovUpdating] = useState(false);
+  const [govNotice, setGovNotice] = useState<string | null>(null);
 
   // Registration & Payment state
   const [isRegistering, setIsRegistering] = useState(false);
@@ -56,7 +64,7 @@ export const EventDetailsPage: React.FC = () => {
   }, [event]);
 
   useEffect(() => {
-    if (isAuthChecking || !currentUser) return;
+    if (isAuthChecking || (!currentUser && !superAdmin)) return;
 
     if (!eventId) {
       setError('Event ID not provided');
@@ -90,7 +98,37 @@ export const EventDetailsPage: React.FC = () => {
     };
 
     loadEventDetails();
-  }, [eventId, currentUser, isAuthChecking]);
+  }, [eventId, currentUser, superAdmin, isAuthChecking]);
+
+  const handleSuperAdminStatusChange = async (newStatus: EventStatus) => {
+    if (!event) return;
+    setGovUpdating(true);
+    try {
+      const updated = await api.updateEvent(event.id, { status: newStatus });
+      setEvent(updated);
+      setGovNotice(`Event status updated to ${newStatus}.`);
+      setTimeout(() => setGovNotice(null), 3500);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to update event status');
+    } finally {
+      setGovUpdating(false);
+    }
+  };
+
+  const handleSuperAdminDeleteEvent = async () => {
+    if (!event) return;
+    if (!window.confirm(`Are you sure you want to delete "${event.title}"? This action cannot be undone.`)) {
+      return;
+    }
+    setGovUpdating(true);
+    try {
+      await api.deleteEvent(event.id);
+      navigate(backTarget, { replace: true });
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to delete event');
+      setGovUpdating(false);
+    }
+  };
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -205,7 +243,7 @@ export const EventDetailsPage: React.FC = () => {
     );
   }
 
-  if (!currentUser) {
+  if (!currentUser && !superAdmin) {
     const redirectTarget = `/events/${eventId || ''}`;
     return <Navigate to={`/signin?redirect=${encodeURIComponent(redirectTarget)}`} replace />;
   }
@@ -229,11 +267,11 @@ export const EventDetailsPage: React.FC = () => {
           {error || 'The requested event could not be found or has been removed.'}
         </p>
         <button
-          onClick={() => navigate('/portal')}
+          onClick={() => navigate(backTarget)}
           className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md inline-flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Return to Student Portal</span>
+          <span>{isSuperAdminView ? 'Return to Super Admin Dashboard' : 'Return to Student Portal'}</span>
         </button>
       </div>
     );
@@ -261,7 +299,7 @@ export const EventDetailsPage: React.FC = () => {
               />
             </Link>
             <button
-              onClick={() => navigate('/portal')}
+              onClick={() => navigate(backTarget)}
               className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors py-2 px-3 rounded-xl hover:bg-orange-50/70 dark:hover:bg-orange-950/30"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -270,22 +308,16 @@ export const EventDetailsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              to="/"
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-700 dark:text-zinc-300"
-            >
-              <Home className="w-3.5 h-3.5 text-orange-500" />
-              <span className="hidden sm:inline">Home</span>
-            </Link>
-
-            <button
-              onClick={handleShare}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors text-slate-700 dark:text-zinc-300"
-              title="Share event link"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{copiedLink ? 'Link Copied!' : 'Share'}</span>
-            </button>
+            {!isSuperAdminView && currentUser && (
+              <button
+                onClick={handleShare}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium flex items-center gap-1.5 transition-colors text-slate-700 dark:text-zinc-300"
+                title="Share event link"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{copiedLink ? 'Link Copied!' : 'Share'}</span>
+              </button>
+            )}
 
             <button
               onClick={toggleTheme}
@@ -295,7 +327,16 @@ export const EventDetailsPage: React.FC = () => {
               {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
 
-            {currentUser ? (
+            {isSuperAdminView ? (
+              <div className="text-right hidden sm:block pl-2 border-l border-slate-200 dark:border-zinc-800">
+                <span className="text-xs font-bold text-orange-600 dark:text-orange-400 block">
+                  {superAdmin?.name || 'Super Admin'}
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono block">
+                  {superAdmin?.email || 'Registrar Console'}
+                </span>
+              </div>
+            ) : currentUser ? (
               <div className="text-right hidden sm:block pl-2 border-l border-slate-200 dark:border-zinc-800">
                 <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 block">
                   {currentUser.name}
@@ -346,9 +387,13 @@ export const EventDetailsPage: React.FC = () => {
             <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
               <span
                 className={`px-3 py-1 rounded-full text-xs font-mono font-bold uppercase backdrop-blur-md ${
-                  isCompleted
+                  event.status === 'COMPLETED'
                     ? 'bg-blue-600/90 text-white border border-blue-400/40'
-                    : 'bg-emerald-600/90 text-white border border-emerald-400/40'
+                    : event.status === 'DRAFT'
+                      ? 'bg-amber-500/90 text-slate-950 border border-amber-300/40'
+                      : event.status === 'CANCELLED'
+                        ? 'bg-rose-600/90 text-white border border-rose-400/40'
+                        : 'bg-emerald-600/90 text-white border border-emerald-400/40'
                 }`}
               >
                 {event.status}
@@ -549,36 +594,92 @@ export const EventDetailsPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Action Button */}
-              {isCompleted ? (
-                <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-center text-xs font-mono text-slate-400 font-semibold">
-                  This Event has Concluded
+              {/* Action Button / Super Admin Governance Controls */}
+              {isSuperAdminView ? (
+                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                  <span className="text-[11px] font-mono uppercase text-slate-400 font-semibold block">
+                    Super Admin Governance
+                  </span>
+
+                  {govNotice && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{govNotice}</span>
+                    </div>
+                  )}
+
+                  {event.status === 'DRAFT' && (
+                    <button
+                      type="button"
+                      disabled={govUpdating}
+                      onClick={() => handleSuperAdminStatusChange('PUBLISHED')}
+                      className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Approve &amp; Publish Event</span>
+                    </button>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 block">
+                      Event Status
+                    </label>
+                    <select
+                      value={event.status}
+                      disabled={govUpdating}
+                      onChange={(e) => handleSuperAdminStatusChange(e.target.value as EventStatus)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-800 dark:text-zinc-200 outline-none focus:ring-2 focus:ring-orange-500/40"
+                    >
+                      <option value="DRAFT">DRAFT</option>
+                      <option value="PUBLISHED">PUBLISHED</option>
+                      <option value="COMPLETED">COMPLETED</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={govUpdating}
+                    onClick={handleSuperAdminDeleteEvent}
+                    className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete Event</span>
+                  </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleInitiateRegister}
-                  disabled={isRegistering}
-                  className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
-                >
-                  <Ticket className="w-4 h-4" />
-                  <span>
-                    {isRegistering ? 'Processing...' : 'Register Event'}
-                  </span>
-                </button>
-              )}
+                <>
+                  {isCompleted ? (
+                    <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-center text-xs font-mono text-slate-400 font-semibold">
+                      This Event has Concluded
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleInitiateRegister}
+                      disabled={isRegistering}
+                      className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
+                    >
+                      <Ticket className="w-4 h-4" />
+                      <span>
+                        {isRegistering ? 'Processing...' : 'Register Event'}
+                      </span>
+                    </button>
+                  )}
 
-              {/* Security note */}
-              <div className="text-[11px] font-mono text-slate-400 space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Instant verified Ticket with QR Code</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-slate-500">
-                  <Shield className="w-3.5 h-3.5 shrink-0" />
-                  <span>Automatic attendance check-in enabled</span>
-                </div>
-              </div>
+                  {/* Security note */}
+                  <div className="text-[11px] font-mono text-slate-400 space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Instant verified Ticket with QR Code</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-slate-500">
+                      <Shield className="w-3.5 h-3.5 shrink-0" />
+                      <span>Automatic attendance check-in enabled</span>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

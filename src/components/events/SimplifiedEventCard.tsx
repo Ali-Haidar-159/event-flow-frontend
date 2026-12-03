@@ -6,12 +6,14 @@ interface SimplifiedEventCardProps {
   event: BackendEvent;
   club?: Club | null;
   onClick: () => void;
+  matchPercent?: number;
 }
 
 export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
   event,
   club,
   onClick,
+  matchPercent,
 }) => {
   const isCompleted = event.status === 'COMPLETED';
   const feeNumber = Number(event.registrationFee);
@@ -46,15 +48,23 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
             </span>
           )}
 
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
-              isCompleted
-                ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-            }`}
-          >
-            {event.status}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {typeof matchPercent === 'number' && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-gradient-to-r from-orange-500/15 to-indigo-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 inline-flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 text-orange-500" />
+                <span>{matchPercent}% Match</span>
+              </span>
+            )}
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
+                isCompleted
+                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+              }`}
+            >
+              {event.status}
+            </span>
+          </div>
         </div>
 
         {/* Event Title */}

@@ -36,7 +36,9 @@ import {
   Check,
   Smartphone,
   BarChart3,
-  Bell
+  Bell,
+  HelpCircle,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -121,7 +123,7 @@ const DEMO_EVENTS: BackendEvent[] = [
 ];
 
 export const HomePage: React.FC = () => {
-  const { currentUser, loginUser, logoutUser } = useAuth();
+  const { currentUser, superAdmin, loginUser, logoutUser } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -137,6 +139,46 @@ export const HomePage: React.FC = () => {
   const [events, setEvents] = useState<BackendEvent[]>([]);
   const [eventCategoryFilter, setEventCategoryFilter] = useState<'all' | 'free'>('all');
   const [activeHubTab, setActiveHubTab] = useState<number>(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  const faqItems = [
+    {
+      badge: 'Registration',
+      question: 'How do I register for a campus event on EventFlow?',
+      answer:
+        'Create a student account on the Sign Up page or log in via Sign In, then open any published event from Campus Events or Recommended Events in your Student Portal and click "Register Event". Free events generate your digital ticket immediately, while paid events complete checkout through the integrated bKash modal.',
+    },
+    {
+      badge: 'Recommendations',
+      question: 'How does the Recommended Events tab select events for me?',
+      answer:
+        'EventFlow analyzes your Hobbies, Technical & Academic Interests, Preferred Event Categories, Academic Department, and Bio keywords against all active published events, ranking the strongest matches with a percentage match badge. Updating your Student Profile refreshes your personalized list immediately.',
+    },
+    {
+      badge: 'Payments',
+      question: 'What happens if I leave checkout before completing a paid registration?',
+      answer:
+        'Incomplete checkouts do not lock your registration. If you close the payment step or go back before verifying your transaction, you can restart registration cleanly whenever you are ready.',
+    },
+    {
+      badge: 'Tickets & QR',
+      question: 'How do QR Code Tickets and Attendance Check-In work?',
+      answer:
+        'Every confirmed registration issues a unique downloadable pass with an embedded QR code under "My Events & Attendance". On event day, club moderators scan your QR code or enter your Ticket ID in the Scan Attendance tool to mark you present in real time.',
+    },
+    {
+      badge: 'Clubs & Governance',
+      question: 'How can a university club publish an event on EventFlow?',
+      answer:
+        'Appointed Club Moderators access the Admin Dashboard to create and manage club events (initially created in DRAFT status). Once reviewed and approved by the University Registrar in the Super Admin Dashboard, the event is published live across the platform.',
+    },
+    {
+      badge: 'Sharing',
+      question: 'Can I share a specific event link with classmates?',
+      answer:
+        'Yes. Logged-in students can click the Share button on any Event Details page to copy its direct link. Signed-in classmates view the event directly, while logged-out visitors are prompted to sign in first and redirected straight to that event.',
+    },
+  ];
 
   useEffect(() => {
     document.title = 'Event Flow | Campus Event Management';
@@ -811,19 +853,53 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
           <div>
             <h3 className="text-xl sm:text-2xl font-black">
-              Ready to automate your club or register for your next event?
+              {currentUser
+                ? `Welcome back, ${currentUser.name}! Ready for your next campus event?`
+                : superAdmin
+                  ? 'Registrar Session Active — Super Admin Governance Console'
+                  : 'Ready to automate your club or register for your next event?'}
             </h3>
             <p className="text-xs sm:text-sm text-orange-100 mt-1">
-              Join thousands of Northern University Bangladesh students and club moderators today.
+              {currentUser
+                ? 'Explore upcoming events, view personalized recommendations, and access your digital QR tickets.'
+                : superAdmin
+                  ? 'Manage university clubs, approve event submissions, and track institution-wide analytics.'
+                  : 'Join thousands of Northern University Bangladesh students and club moderators today.'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              to="/signup"
-              className="px-6 py-3 rounded-2xl bg-white text-orange-600 hover:bg-orange-50 font-black text-xs shadow-lg transition-transform hover:scale-105"
-            >
-              Sign Up for Free &rarr;
-            </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {currentUser ? (
+              <>
+                <Link
+                  to="/portal"
+                  className="px-6 py-3 rounded-2xl bg-white text-orange-600 hover:bg-orange-50 font-black text-xs shadow-lg transition-transform hover:scale-105"
+                >
+                  Go to Student Portal &rarr;
+                </Link>
+                {currentUser.role === 'ADMIN' && (
+                  <Link
+                    to="/admin"
+                    className="px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/30 font-bold text-xs shadow-md transition-all"
+                  >
+                    Admin Dashboard &rarr;
+                  </Link>
+                )}
+              </>
+            ) : superAdmin ? (
+              <Link
+                to="/super-admin"
+                className="px-6 py-3 rounded-2xl bg-white text-orange-600 hover:bg-orange-50 font-black text-xs shadow-lg transition-transform hover:scale-105"
+              >
+                Go to Super Admin Dashboard &rarr;
+              </Link>
+            ) : (
+              <Link
+                to="/signup"
+                className="px-6 py-3 rounded-2xl bg-white text-orange-600 hover:bg-orange-50 font-black text-xs shadow-lg transition-transform hover:scale-105"
+              >
+                Sign Up for Free &rarr;
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -1129,56 +1205,69 @@ export const HomePage: React.FC = () => {
                     <strong>Northern University Bangladesh (NUB)</strong> is a private university established on 17 October 2002 with the vision of making quality higher education accessible to students from diverse backgrounds.
                   </p>
                 </div>
-
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800">
-                  <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-                    With its motto, “Knowledge for Innovation and Change,” NUB focuses on academic excellence, innovation, professional development and social responsibility. The university offers undergraduate and postgraduate programs across Science and Engineering, Business, Humanities and Social Science, Law, and Health Science.
-                  </p>
-                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 10. PRE-FOOTER CTA CARD (HubSpot Inspired) */}
-      <section className="py-14 sm:py-20 bg-slate-50 dark:bg-[#09090b] border-b border-slate-200/80 dark:border-zinc-800/80">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <img
-            src="/logo.png"
-            alt="EventFlow"
-            className="h-16 sm:h-20 w-auto mx-auto object-contain rounded-2xl bg-white px-4 py-2 shadow-lg border border-slate-200/80 dark:border-zinc-700/60"
-          />
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Elevate your campus experience with EventFlow
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 max-w-xl mx-auto leading-relaxed">
-            Whether you are a student discovering clubs or an administrator publishing your next event, EventFlow is built for you.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link
-              to="/signup"
-              className="px-6 py-3.5 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-lg shadow-orange-600/25 transition-all flex items-center gap-2"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Get Started Free (Sign Up)</span>
-            </Link>
-            <Link
-              to="/signin"
-              className="px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-xs shadow-md transition-all flex items-center gap-2"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign In to Portal</span>
-            </Link>
-            <button
-              onClick={() => {
-                setIsLoginModalOpen(true);
-                setModalError(null);
-              }}
-              className="px-5 py-3.5 rounded-2xl border border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-            >
-              Open Login Modal
-            </button>
+      {/* 10. INTERACTIVE FAQ SECTION */}
+      <section id="faq" className="py-14 sm:py-20 bg-slate-50 dark:bg-[#09090b] border-b border-slate-200/80 dark:border-zinc-800/80">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="text-center space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border border-orange-200/80 dark:border-orange-800/80 text-[11px] font-mono font-bold uppercase tracking-wider">
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Frequently Asked Questions</span>
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+              Got Questions? We&apos;ve Got Answers
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 max-w-xl mx-auto leading-relaxed">
+              Everything you need to know about discovering campus clubs, event registration, QR ticketing, and club governance on EventFlow.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {faqItems.map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div
+                  key={item.question}
+                  className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                    isOpen
+                      ? 'bg-white dark:bg-[#121217] border-orange-500/40 shadow-lg shadow-orange-500/5'
+                      : 'bg-white/80 dark:bg-[#121217]/80 border-slate-200/80 dark:border-zinc-800/80 hover:border-orange-500/30'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60 shrink-0">
+                        {item.badge}
+                      </span>
+                      <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-zinc-100">
+                        {item.question}
+                      </span>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-orange-500 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-5 pb-4 pt-1 border-t border-slate-100 dark:border-zinc-800/80 text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed animate-fade-up">
+                      {item.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1227,13 +1316,28 @@ export const HomePage: React.FC = () => {
             {/* Col 3: Portals & Access */}
             <div>
               <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider font-mono">
-                Portals & Auth
+                Portals &amp; Access
               </h4>
               <ul className="space-y-2 text-slate-400 text-xs">
-                <li><Link to="/signin" className="hover:text-white transition-colors">Student Sign In (Page)</Link></li>
-                <li><Link to="/signup" className="hover:text-white transition-colors">Student Sign Up (Page)</Link></li>
-                <li><button onClick={() => setIsLoginModalOpen(true)} className="hover:text-white transition-colors text-left">Quick Login Modal</button></li>
-                <li><Link to="/admin" className="hover:text-white transition-colors">Club Moderator Panel</Link></li>
+                {currentUser ? (
+                  <>
+                    <li><Link to="/portal" className="hover:text-white transition-colors">My Student Portal</Link></li>
+                    <li><Link to="/portal?tab=recommended" className="hover:text-white transition-colors">Recommended Events</Link></li>
+                    <li><Link to="/portal?tab=clubs" className="hover:text-white transition-colors">University Clubs</Link></li>
+                    {currentUser.role === 'ADMIN' && (
+                      <li><Link to="/admin" className="hover:text-white transition-colors">Club Moderator Panel</Link></li>
+                    )}
+                  </>
+                ) : superAdmin ? (
+                  <li><Link to="/super-admin" className="hover:text-white transition-colors">Super Admin Dashboard</Link></li>
+                ) : (
+                  <>
+                    <li><Link to="/signin" className="hover:text-white transition-colors">Student Sign In (Page)</Link></li>
+                    <li><Link to="/signup" className="hover:text-white transition-colors">Student Sign Up (Page)</Link></li>
+                    <li><button onClick={() => setIsLoginModalOpen(true)} className="hover:text-white transition-colors text-left">Quick Login Modal</button></li>
+                    <li><Link to="/admin" className="hover:text-white transition-colors">Club Moderator Panel</Link></li>
+                  </>
+                )}
               </ul>
             </div>
 

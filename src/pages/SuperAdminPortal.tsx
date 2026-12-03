@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Shield,
   Flame,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Calendar,
   Clock,
-  MapPin,
   Trash2,
   Edit2,
   UserCheck,
@@ -31,23 +30,25 @@ import {
   Phone,
   Sun,
   Moon,
-  Home,
-  BarChart3
+  BarChart3,
+  Menu,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { Club, BackendEvent, EventStatus, UserWithDetails, SuperAdminAnalyticsData } from '../types';
-import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { ExecutiveKpiStrip, SuperAdminAnalytics } from '../components/analytics/SuperAdminAnalytics';
 import { ClubMiniAnalytics } from '../components/analytics/ClubMiniAnalytics';
+import { CategoryEventSections } from '../components/events/CategoryEventSections';
 
 export const SuperAdminPortal: React.FC = () => {
   const { superAdmin, loginSuperAdmin, logoutSuperAdmin } = useAuth();
   const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // Login form state (shown when superAdmin === null)
   const [loginEmail, setLoginEmail] = useState('');
@@ -56,7 +57,20 @@ export const SuperAdminPortal: React.FC = () => {
   const [loginLoading, setLoginLoading] = useState(false);
 
   // Active View Tab: 'analytics' | 'clubs' | 'events' | 'students' | 'admins'
-  const [activeTab, setActiveTab] = useState<'analytics' | 'clubs' | 'events' | 'students' | 'admins'>('analytics');
+  const paramTab = searchParams.get('tab');
+  const paramClubId = searchParams.get('clubId');
+  const [activeTab, setActiveTab] = useState<'analytics' | 'clubs' | 'events' | 'students' | 'admins'>(() => {
+    if (paramTab === 'clubs' || paramTab === 'events' || paramTab === 'students' || paramTab === 'admins' || paramTab === 'analytics') {
+      return paramTab;
+    }
+    return 'analytics';
+  });
+
+  useEffect(() => {
+    if (paramTab === 'clubs' || paramTab === 'events' || paramTab === 'students' || paramTab === 'admins' || paramTab === 'analytics') {
+      setActiveTab(paramTab);
+    }
+  }, [paramTab]);
 
   // Dashboard Data state
   const [clubs, setClubs] = useState<Club[]>([]);
@@ -76,9 +90,6 @@ export const SuperAdminPortal: React.FC = () => {
   // Selected Club Details View & Club Events Status Filter
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const [clubEventsFilter, setClubEventsFilter] = useState<'ALL' | EventStatus>('ALL');
-
-  // Selected Event Details & Governance Modal
-  const [selectedEventForModal, setSelectedEventForModal] = useState<BackendEvent | null>(null);
 
   // Create Club Modal state (Requirement 1: Admin assign field during create)
   const [isCreateClubOpen, setIsCreateClubOpen] = useState(false);
@@ -118,6 +129,29 @@ export const SuperAdminPortal: React.FC = () => {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
 
+  // Header Menu dropdown state
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
   const loadDashboardData = async () => {
     setLoading(true);
     try {
@@ -139,6 +173,15 @@ export const SuperAdminPortal: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (paramClubId && clubs.length > 0) {
+      const matched = clubs.find((c) => c.id === paramClubId);
+      if (matched) {
+        setSelectedClub(matched);
+      }
+    }
+  }, [paramClubId, clubs]);
 
   useEffect(() => {
     document.title = superAdmin
@@ -338,10 +381,12 @@ export const SuperAdminPortal: React.FC = () => {
   }
 
   // 2. LOGGED IN AS SUPER ADMIN: SHOW SUPER ADMIN DASHBOARD
+  const trimmedClubQuery = clubSearchQuery.trim().toLowerCase();
   const filteredClubs = clubs.filter((c) =>
-    c.name.toLowerCase().includes(clubSearchQuery.toLowerCase()) ||
-    (c.description && c.description.toLowerCase().includes(clubSearchQuery.toLowerCase())) ||
-    (c.admin && c.admin.toLowerCase().includes(clubSearchQuery.toLowerCase()))
+    !trimmedClubQuery ||
+    c.name.toLowerCase().includes(trimmedClubQuery) ||
+    (c.description && c.description.toLowerCase().includes(trimmedClubQuery)) ||
+    (c.admin && c.admin.toLowerCase().includes(trimmedClubQuery))
   );
 
   // Events filtered for selected club
@@ -399,19 +444,9 @@ export const SuperAdminPortal: React.FC = () => {
     );
   });
 
-  // Handle Search Clubs
-  const handleSearchClubs = async (query: string) => {
+  // Handle Search Clubs (filter locally via filteredClubs so total clubs & KPI stats remain unchanged)
+  const handleSearchClubs = (query: string) => {
     setClubSearchQuery(query);
-    if (!query.trim()) {
-      loadDashboardData();
-      return;
-    }
-    try {
-      const results = await api.searchClubs(query.trim());
-      setClubs(results);
-    } catch {
-      // client filter fallback
-    }
   };
 
   // 1. Create Club with Admin Assign Field (Requirement 1: Email must be signed up, appointment email sent)
@@ -565,57 +600,6 @@ export const SuperAdminPortal: React.FC = () => {
     }
   };
 
-  // Approve & Publish Event
-  const handleApproveEvent = async (event: BackendEvent) => {
-    try {
-      const updated = await api.updateEvent(event.id, {
-        status: 'PUBLISHED',
-      });
-      setEvents(events.map((e) => (e.id === updated.id ? updated : e)));
-      if (selectedEventForModal?.id === updated.id) {
-        setSelectedEventForModal(updated);
-      }
-      setActionMessage(`Event "${event.title}" has been approved and published!`);
-      setTimeout(() => setActionMessage(null), 3500);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error approving event';
-      alert(msg);
-    }
-  };
-
-  // Update Event Status from Super Admin table/card
-  const handleQuickStatusChange = async (eventId: string, newStatus: EventStatus) => {
-    try {
-      const updated = await api.updateEvent(eventId, { status: newStatus });
-      setEvents(events.map((e) => (e.id === updated.id ? updated : e)));
-      if (selectedEventForModal?.id === updated.id) {
-        setSelectedEventForModal(updated);
-      }
-      setActionMessage(`Event status updated to ${newStatus}.`);
-      setTimeout(() => setActionMessage(null), 3500);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error updating status';
-      alert(msg);
-    }
-  };
-
-  // Delete Event
-  const handleDeleteEvent = async (eventId: string) => {
-    if (!window.confirm('Are you sure you want to delete this event?')) return;
-    try {
-      await api.deleteEvent(eventId);
-      setEvents(events.filter((e) => e.id !== eventId));
-      if (selectedEventForModal?.id === eventId) {
-        setSelectedEventForModal(null);
-      }
-      setActionMessage('Event deleted successfully.');
-      setTimeout(() => setActionMessage(null), 3500);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error deleting event';
-      alert(msg);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 p-4 sm:p-8 relative overflow-x-hidden transition-colors duration-200">
       {/* Ambient HomePage Colorful Glows */}
@@ -623,7 +607,7 @@ export const SuperAdminPortal: React.FC = () => {
       <div className="absolute bottom-0 right-1/4 w-[500px] h-[320px] bg-gradient-to-br from-indigo-500/10 via-pink-500/5 to-orange-500/10 blur-[140px] rounded-full pointer-events-none" />
 
       {/* Top Header */}
-      <div className="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
+      <div className="max-w-7xl mx-auto relative z-30 flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200/80 dark:border-zinc-800/80 animate-fade-up">
         <div className="flex items-center gap-4">
           <Link to="/" className="flex-shrink-0 hidden sm:block group">
             <img
@@ -658,13 +642,6 @@ export const SuperAdminPortal: React.FC = () => {
             <Plus className="w-4 h-4" />
             <span>Create New Club</span>
           </button>
-          <Link
-            to="/"
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
-          >
-            <Home className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
-            <span>Home</span>
-          </Link>
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"
@@ -672,13 +649,131 @@ export const SuperAdminPortal: React.FC = () => {
           >
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
           </button>
-          <button
-            onClick={handleLogout}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-all"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
-          </button>
+
+          {/* Menu Dropdown: All University Events, Registered Students, Club Administrators, Sign Out */}
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-expanded={isMenuOpen}
+              aria-haspopup="menu"
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm ${
+                isMenuOpen || activeTab === 'events' || activeTab === 'students' || activeTab === 'admins'
+                  ? 'border-orange-500/60 bg-orange-50/80 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
+                  : 'border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 text-slate-700 dark:text-zinc-200 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30'
+              }`}
+            >
+              <Menu className="w-4 h-4" />
+              <span>Menu</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-64 rounded-2xl bg-white/95 dark:bg-[#121217]/95 backdrop-blur-xl border border-slate-200/90 dark:border-zinc-800 shadow-2xl p-1.5 z-50 animate-fade-up"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActiveTab('events');
+                    setIsMenuOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                    activeTab === 'events'
+                      ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-sm'
+                      : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    <span>All University Events</span>
+                  </span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      activeTab === 'events'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                    }`}
+                  >
+                    {events.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActiveTab('students');
+                    setIsMenuOpen(false);
+                  }}
+                  className={`w-full mt-1 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                    activeTab === 'students'
+                      ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-sm'
+                      : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4" />
+                    <span>Registered Students</span>
+                  </span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      activeTab === 'students'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                    }`}
+                  >
+                    {studentsList.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActiveTab('admins');
+                    setIsMenuOpen(false);
+                  }}
+                  className={`w-full mt-1 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                    activeTab === 'admins'
+                      ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-sm'
+                      : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800/80'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <UserCheck className="w-4 h-4" />
+                    <span>Club Administrators</span>
+                  </span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      activeTab === 'admins'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+                    }`}
+                  >
+                    {adminsList.length}
+                  </span>
+                </button>
+
+                <div className="my-1.5 border-t border-slate-100 dark:border-zinc-800" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -706,93 +801,55 @@ export const SuperAdminPortal: React.FC = () => {
         onJumpToStudents={() => setActiveTab('students')}
       />
 
-      {/* Main Navigation Tabs: Analytics, Clubs, Events, Students, Admins */}
+      {/* Main Navigation Tabs: Analytics Overview & Clubs Directory */}
       <div className="max-w-7xl mx-auto relative z-10 mt-6">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 pb-3">
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'analytics'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Analytics Overview</span>
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-zinc-800/80 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setActiveTab('analytics')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                activeTab === 'analytics'
+                  ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                  : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>Analytics Overview</span>
+            </button>
 
-          <button
-            onClick={() => {
-              setActiveTab('clubs');
-              setSelectedClub(null);
-            }}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'clubs'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <Building className="w-4 h-4" />
-            <span>Clubs Directory</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              activeTab === 'clubs' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            }`}>
-              {clubs.length}
-            </span>
-          </button>
+            <button
+              onClick={() => {
+                setActiveTab('clubs');
+                setSelectedClub(null);
+              }}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+                activeTab === 'clubs'
+                  ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                  : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
+              }`}
+            >
+              <Building className="w-4 h-4" />
+              <span>Clubs Directory</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                activeTab === 'clubs' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+              }`}>
+                {clubs.length}
+              </span>
+            </button>
+          </div>
 
-          <button
-            onClick={() => setActiveTab('events')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'events'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            <span>All University Events</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              activeTab === 'events' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            }`}>
-              {events.length}
-            </span>
-          </button>
-
-          {/* Requirement 2: (i) student list dekha jabe (normal user only) */}
-          <button
-            onClick={() => setActiveTab('students')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'students'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4" />
-            <span>Registered Students</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              activeTab === 'students' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            }`}>
-              {studentsList.length}
-            </span>
-          </button>
-
-          {/* Requirement 2: (ii) admin list (admin der name and club dekha jabe) */}
-          <button
-            onClick={() => setActiveTab('admins')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-              activeTab === 'admins'
-                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
-                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
-            }`}
-          >
-            <UserCheck className="w-4 h-4" />
-            <span>Club Administrators</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-              activeTab === 'admins' ? 'bg-white/20 text-white' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            }`}>
-              {adminsList.length}
-            </span>
-          </button>
+          {activeTab === 'clubs' && !selectedClub && (
+            <div className="relative w-full sm:w-80 lg:w-96">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-orange-500/80" />
+              <input
+                type="text"
+                value={clubSearchQuery}
+                onChange={(e) => handleSearchClubs(e.target.value)}
+                placeholder="Search clubs by name or admin email..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/60 text-xs focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 outline-none shadow-sm"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -832,26 +889,6 @@ export const SuperAdminPortal: React.FC = () => {
         <div className="max-w-7xl mx-auto relative z-10 mt-6 space-y-6 animate-fade-up">
           {!selectedClub ? (
             <>
-              {/* Search Bar & Overview Stats */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="relative w-full sm:w-96">
-                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-orange-500/80" />
-                  <input
-                    type="text"
-                    value={clubSearchQuery}
-                    onChange={(e) => handleSearchClubs(e.target.value)}
-                    placeholder="Search clubs by name or admin email..."
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/60 text-xs focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 outline-none shadow-sm"
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 text-xs font-mono text-slate-500">
-                  <span>Total Clubs: <strong className="text-slate-900 dark:text-zinc-100">{clubs.length}</strong></span>
-                  <span>•</span>
-                  <span>Pending Event Approvals: <strong className="text-amber-600 dark:text-amber-400">{draftEventsCount}</strong></span>
-                </div>
-              </div>
-
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-base font-bold flex items-center gap-2">
@@ -1122,95 +1159,19 @@ export const SuperAdminPortal: React.FC = () => {
                         No events found under this filter.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                        {filteredClubEvents.map((evt) => (
-                          <div
-                            key={evt.id}
-                            onClick={() => setSelectedEventForModal(evt)}
-                            className="bg-white/95 dark:bg-[#121217]/95 border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between group"
-                          >
-                            <div>
-                              {evt.bannerImage ? (
-                                <img src={evt.bannerImage} alt={evt.title} className="w-full h-32 object-cover" />
-                              ) : (
-                                <div className="w-full h-32 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-xs text-slate-400 font-mono">
-                                  No Banner
-                                </div>
-                              )}
-                              <div className="p-4 space-y-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <Badge status={evt.status} size="sm" />
-                                  <span className="text-[11px] font-mono font-bold text-orange-600 dark:text-orange-400">
-                                    {Number(evt.registrationFee) === 0 ? 'FREE' : `৳${evt.registrationFee}`}
-                                  </span>
-                                </div>
-                                <h4 className="font-bold text-sm text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
-                                  {evt.title}
-                                </h4>
-                                <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2">
-                                  {evt.description || 'No description provided.'}
-                                </p>
-                                <div className="text-[11px] font-mono text-slate-500 space-y-1 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                                  <div className="flex items-center gap-1.5">
-                                    <Clock className="w-3 h-3 text-orange-500" />
-                                    <span>{new Date(evt.date).toLocaleDateString()} • {evt.time}</span>
-                                  </div>
-                                  <div className="flex items-center gap-1.5">
-                                    <MapPin className="w-3 h-3 text-slate-400" />
-                                    <span className="truncate">{evt.venue || 'TBA'}</span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div
-                              className="p-3.5 pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {evt.status === 'DRAFT' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleApproveEvent(evt)}
-                                  className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1 shadow-sm"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>Approve</span>
-                                </button>
-                              ) : (
-                                <select
-                                  value={evt.status}
-                                  onChange={(e) => handleQuickStatusChange(evt.id, e.target.value as EventStatus)}
-                                  className="text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900"
-                                >
-                                  <option value="DRAFT">DRAFT</option>
-                                  <option value="PUBLISHED">PUBLISHED</option>
-                                  <option value="COMPLETED">COMPLETED</option>
-                                  <option value="CANCELLED">CANCELLED</option>
-                                </select>
-                              )}
-
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedEventForModal(evt)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-orange-50 dark:bg-zinc-800 dark:hover:bg-orange-950/40 text-slate-700 hover:text-orange-600 dark:text-zinc-300 text-[11px] font-semibold inline-flex items-center gap-1"
-                                >
-                                  <Eye className="w-3 h-3" />
-                                  <span>Details</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteEvent(evt.id)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                                  title="Delete Event"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                      <CategoryEventSections
+                        events={filteredClubEvents}
+                        clubs={clubs}
+                        showStatusOnBadge={true}
+                        onSelectEvent={(evt) =>
+                          navigate(`/events/${evt.id}`, {
+                            state: {
+                              from: 'super-admin',
+                              backTo: `/super-admin?tab=clubs&clubId=${selectedClub.id}`,
+                            },
+                          })
+                        }
+                      />
                     )}
                   </div>
                 );
@@ -1313,149 +1274,22 @@ export const SuperAdminPortal: React.FC = () => {
             </div>
           </div>
 
-          {/* Events Grid */}
+          {/* Category-Grouped Minimal Event Showcase */}
           {filteredEventsList.length === 0 ? (
             <div className="p-12 text-center bg-white dark:bg-[#121217] rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
               No events found matching the selected filter.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredEventsList.map((evt) => (
-                <div
-                  key={evt.id}
-                  onClick={() => setSelectedEventForModal(evt)}
-                  className="bg-white/95 dark:bg-[#121217]/95 border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between group"
-                >
-                  <div>
-                    {evt.bannerImage ? (
-                      <img
-                        src={evt.bannerImage}
-                        alt={evt.title}
-                        className="w-full h-36 object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-36 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center font-bold text-slate-400 text-xs">
-                        No Banner Uploaded
-                      </div>
-                    )}
-
-                    <div className="p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Badge status={evt.status} size="sm" />
-                        <span className="text-[11px] font-mono text-orange-600 dark:text-orange-400 font-bold">
-                          {Number(evt.registrationFee) === 0 ? 'FREE' : `৳${evt.registrationFee}`}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
-                          {getClubName(evt.clubId)}
-                        </span>
-                        {evt.category && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60">
-                            {evt.category}
-                          </span>
-                        )}
-                      </div>
-
-                      {evt.tags && evt.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {evt.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono"
-                            >
-                              #{t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
-                        {evt.title}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2">
-                        {evt.description || 'No description provided.'}
-                      </p>
-
-                      <div className="text-xs text-slate-500 font-mono space-y-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-orange-500" />
-                          <span>{new Date(evt.date).toLocaleDateString()} • {evt.time}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                          <span className="truncate">{evt.venue || 'TBA'}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Users className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Capacity: {evt.capacity} students</span>
-                        </div>
-                      </div>
-
-                      {/* Registration Deadline display on event card */}
-                      <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-mono flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>Reg. Deadline:</span>
-                        </span>
-                        <strong>
-                          {evt.registrationDeadline ? new Date(evt.registrationDeadline).toLocaleDateString() : 'Open'}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    className="p-4 pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {/* Status change actions */}
-                    {evt.status === 'DRAFT' ? (
-                      <button
-                        type="button"
-                        onClick={() => handleApproveEvent(evt)}
-                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs flex items-center gap-1 shadow-sm"
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>Approve</span>
-                      </button>
-                    ) : (
-                      <select
-                        value={evt.status}
-                        onChange={(e) => handleQuickStatusChange(evt.id, e.target.value as EventStatus)}
-                        className="text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900"
-                      >
-                        <option value="DRAFT">DRAFT</option>
-                        <option value="PUBLISHED">PUBLISHED</option>
-                        <option value="COMPLETED">COMPLETED</option>
-                        <option value="CANCELLED">CANCELLED</option>
-                      </select>
-                    )}
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedEventForModal(evt)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-orange-50 dark:bg-zinc-800 dark:hover:bg-orange-950/40 text-slate-700 hover:text-orange-600 dark:text-zinc-300 font-semibold text-[11px] inline-flex items-center gap-1 transition-colors"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>Details</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteEvent(evt.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                        title="Delete Event"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CategoryEventSections
+              events={filteredEventsList}
+              clubs={clubs}
+              showStatusOnBadge={true}
+              onSelectEvent={(evt) =>
+                navigate(`/events/${evt.id}`, {
+                  state: { from: 'super-admin', backTo: '/super-admin?tab=events' },
+                })
+              }
+            />
           )}
         </div>
       )}
@@ -1696,143 +1530,6 @@ export const SuperAdminPortal: React.FC = () => {
           )}
         </div>
       )}
-
-      {/* ============================================================== */}
-      {/* EVENT DETAILS & SUPER ADMIN GOVERNANCE MODAL                   */}
-      {/* ============================================================== */}
-      <Modal
-        isOpen={!!selectedEventForModal}
-        onClose={() => setSelectedEventForModal(null)}
-        title={selectedEventForModal?.title || 'Event Details'}
-        subtitle={selectedEventForModal ? `Organized by ${getClubName(selectedEventForModal.clubId)}` : ''}
-        maxWidth="2xl"
-      >
-        {selectedEventForModal && (
-          <div className="space-y-5">
-            {selectedEventForModal.bannerImage && (
-              <div className="h-44 w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-zinc-800">
-                <img
-                  src={selectedEventForModal.bannerImage}
-                  alt={selectedEventForModal.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge status={selectedEventForModal.status} size="sm" />
-                {selectedEventForModal.category && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/60">
-                    {selectedEventForModal.category}
-                  </span>
-                )}
-              </div>
-              <span className="text-sm font-mono font-extrabold text-orange-600 dark:text-orange-400">
-                {Number(selectedEventForModal.registrationFee) === 0
-                  ? 'FREE ENTRY'
-                  : `৳${selectedEventForModal.registrationFee}`}
-              </span>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-mono uppercase text-slate-400 font-semibold mb-1">
-                Event Description
-              </h4>
-              <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
-                {selectedEventForModal.description || 'No description provided.'}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400 uppercase block">Date</span>
-                <strong className="text-slate-800 dark:text-zinc-200">
-                  {new Date(selectedEventForModal.date).toLocaleDateString()}
-                </strong>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400 uppercase block">Time</span>
-                <strong className="text-slate-800 dark:text-zinc-200">
-                  {selectedEventForModal.time || 'TBA'}
-                </strong>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400 uppercase block">Venue</span>
-                <strong className="text-slate-800 dark:text-zinc-200 truncate block">
-                  {selectedEventForModal.venue || 'TBA'}
-                </strong>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400 uppercase block">Capacity</span>
-                <strong className="text-slate-800 dark:text-zinc-200">
-                  {selectedEventForModal.capacity} seats
-                </strong>
-              </div>
-            </div>
-
-            {selectedEventForModal.tags && selectedEventForModal.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {selectedEventForModal.tags.map((t) => (
-                  <span
-                    key={t}
-                    className="px-2 py-0.5 rounded-lg text-[11px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-mono"
-                  >
-                    #{t}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Super Admin Event Governance Bar */}
-            <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                {selectedEventForModal.status === 'DRAFT' && (
-                  <button
-                    type="button"
-                    onClick={() => handleApproveEvent(selectedEventForModal)}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Approve & Publish</span>
-                  </button>
-                )}
-
-                <select
-                  value={selectedEventForModal.status}
-                  onChange={(e) =>
-                    handleQuickStatusChange(selectedEventForModal.id, e.target.value as EventStatus)
-                  }
-                  className="text-xs font-mono px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900"
-                >
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="PUBLISHED">PUBLISHED</option>
-                  <option value="COMPLETED">COMPLETED</option>
-                  <option value="CANCELLED">CANCELLED</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDeleteEvent(selectedEventForModal.id)}
-                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Event</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEventForModal(null)}
-                  className="px-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-800 font-medium"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       {/* ============================================================== */}
       {/* CREATE CLUB MODAL (Requirement 1: Admin assign korar field add koro) */}
