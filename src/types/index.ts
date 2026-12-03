@@ -288,3 +288,19 @@ export interface StudentRegistrationRecord {
   attendanceStatus: 'PRESENT' | 'ATTENDED' | 'NOT_ATTENDED' | string;
 }
 
+export interface SuperAdminAnalyticsData {
+  registrations: {
+    total: number;
+    confirmed: number;
+    pending: number;
+    cancelled: number;
+  };
+  payments: {
+    totalRevenue: number;
+    successCount: number;
+  };
+  attendanceCount: number;
+  registrationsByClub: Record<string, number>;
+}
+
+

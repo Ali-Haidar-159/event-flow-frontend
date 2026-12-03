@@ -31,15 +31,18 @@ import {
   Phone,
   Sun,
   Moon,
-  Home
+  Home,
+  BarChart3
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
-import { Club, BackendEvent, EventStatus, UserWithDetails } from '../types';
+import { Club, BackendEvent, EventStatus, UserWithDetails, SuperAdminAnalyticsData } from '../types';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { ExecutiveKpiStrip, SuperAdminAnalytics } from '../components/analytics/SuperAdminAnalytics';
+import { ClubMiniAnalytics } from '../components/analytics/ClubMiniAnalytics';
 
 export const SuperAdminPortal: React.FC = () => {
   const { superAdmin, loginSuperAdmin, logoutSuperAdmin } = useAuth();
@@ -52,14 +55,15 @@ export const SuperAdminPortal: React.FC = () => {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
 
-  // Active View Tab: 'clubs' | 'events' | 'students' | 'admins'
-  const [activeTab, setActiveTab] = useState<'clubs' | 'events' | 'students' | 'admins'>('clubs');
+  // Active View Tab: 'analytics' | 'clubs' | 'events' | 'students' | 'admins'
+  const [activeTab, setActiveTab] = useState<'analytics' | 'clubs' | 'events' | 'students' | 'admins'>('analytics');
 
   // Dashboard Data state
   const [clubs, setClubs] = useState<Club[]>([]);
   const [events, setEvents] = useState<BackendEvent[]>([]);
   const [studentsList, setStudentsList] = useState<UserWithDetails[]>([]);
   const [adminsList, setAdminsList] = useState<UserWithDetails[]>([]);
+  const [analyticsData, setAnalyticsData] = useState<SuperAdminAnalyticsData | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Search & Filter state
@@ -117,16 +121,18 @@ export const SuperAdminPortal: React.FC = () => {
   const loadDashboardData = async () => {
     setLoading(true);
     try {
-      const [allClubs, allEvents, allStudents, allAdmins] = await Promise.all([
+      const [allClubs, allEvents, allStudents, allAdmins, analytics] = await Promise.all([
         api.getAllClubs(),
         api.getAllEvents(),
         api.getAllStudents().catch(() => []),
-        api.getAllAdmins().catch(() => [])
+        api.getAllAdmins().catch(() => []),
+        api.getSuperAdminAnalytics().catch(() => null)
       ]);
       setClubs(allClubs);
       setEvents(allEvents);
       setStudentsList(allStudents);
       setAdminsList(allAdmins);
+      setAnalyticsData(analytics);
     } catch (err) {
       console.error(err);
     } finally {
@@ -683,9 +689,38 @@ export const SuperAdminPortal: React.FC = () => {
         </div>
       )}
 
-      {/* Main Navigation Tabs: Clubs vs Events */}
+      {/* Executive KPI Summary Strip */}
+      <ExecutiveKpiStrip
+        clubs={clubs}
+        events={events}
+        students={studentsList}
+        admins={adminsList}
+        onJumpToClubs={() => {
+          setActiveTab('clubs');
+          setSelectedClub(null);
+        }}
+        onJumpToDrafts={() => {
+          setActiveTab('events');
+          setEventStatusFilter(draftEventsCount > 0 ? 'DRAFT' : 'ALL');
+        }}
+        onJumpToStudents={() => setActiveTab('students')}
+      />
+
+      {/* Main Navigation Tabs: Analytics, Clubs, Events, Students, Admins */}
       <div className="max-w-7xl mx-auto relative z-10 mt-6">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 dark:border-zinc-800/80 pb-3">
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+              activeTab === 'analytics'
+                ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 text-white shadow-lg shadow-orange-600/25'
+                : 'text-slate-600 dark:text-zinc-400 hover:bg-white dark:hover:bg-zinc-800/70 hover:text-orange-600 dark:hover:text-orange-400'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Analytics Overview</span>
+          </button>
+
           <button
             onClick={() => {
               setActiveTab('clubs');
@@ -760,6 +795,35 @@ export const SuperAdminPortal: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* ============================================================== */}
+      {/* TAB 0: EXECUTIVE ANALYTICS & INSIGHTS                          */}
+      {/* ============================================================== */}
+      {activeTab === 'analytics' && (
+        loading && events.length === 0 ? (
+          <div className="max-w-7xl mx-auto mt-8">
+            <LoadingSpinner message="Loading dashboard analytics..." />
+          </div>
+        ) : (
+          <SuperAdminAnalytics
+            clubs={clubs}
+            events={events}
+            students={studentsList}
+            admins={adminsList}
+            analytics={analyticsData}
+            isDarkMode={isDarkMode}
+            onNavigateEventsByStatus={(status) => {
+              setEventStatusFilter(status);
+              setActiveTab('events');
+            }}
+            onSelectClub={(club) => {
+              setSelectedClub(club);
+              setClubEventsFilter('ALL');
+              setActiveTab('clubs');
+            }}
+          />
+        )
+      )}
 
       {/* ============================================================== */}
       {/* TAB 1: CLUBS DIRECTORY (LIST VIEW -> CLUB DETAILS + EVENTS)    */}
@@ -985,6 +1049,14 @@ export const SuperAdminPortal: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Club-Specific Visual Analytics (Status Donut) */}
+              <ClubMiniAnalytics
+                club={selectedClub}
+                clubEvents={clubSpecificEvents}
+                confirmedRegistrations={analyticsData?.registrationsByClub?.[selectedClub.id] ?? 0}
+                isDarkMode={isDarkMode}
+              />
 
               {/* Club Events with Status Filters (ALL, DRAFT, PUBLISHED, COMPLETED, CANCELLED) */}
               {(() => {

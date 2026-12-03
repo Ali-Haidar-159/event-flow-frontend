@@ -9,7 +9,8 @@ import {
   EventRegistrationResult,
   VerifyPaymentResult,
   AttendanceResult,
-  StudentRegistrationRecord
+  StudentRegistrationRecord,
+  SuperAdminAnalyticsData
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
@@ -248,6 +249,10 @@ class ApiService {
   async getMyRegistrations(userId?: string): Promise<StudentRegistrationRecord[]> {
     const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
     return this.request<StudentRegistrationRecord[]>(`/students/my-registrations${query}`);
+  }
+
+  async getSuperAdminAnalytics(): Promise<SuperAdminAnalyticsData> {
+    return this.request<SuperAdminAnalyticsData>('/clubs/analytics');
   }
 }
 
