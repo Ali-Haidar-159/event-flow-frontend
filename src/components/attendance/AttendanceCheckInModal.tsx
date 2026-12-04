@@ -192,7 +192,11 @@ export const AttendanceCheckInModal: React.FC<AttendanceCheckInModalProps> = ({
                       Present: {studentName} marked attended for {eventTitle}
                     </h4>
                     <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
-                      Attendance successfully registered in EventFlow database.
+                      {attendanceResult.alreadyMarked
+                        ? 'This ticket was already marked attended previously.'
+                        : attendanceResult.certificateSent
+                          ? `Official participation certificate (PNG) sent to ${attendanceResult.email || 'student email'}!`
+                          : 'Attendance successfully registered in EventFlow database.'}
                     </p>
                   </div>
                 </div>

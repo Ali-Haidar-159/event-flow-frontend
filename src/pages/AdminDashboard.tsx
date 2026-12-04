@@ -29,16 +29,22 @@ import {
   Sun,
   Moon,
   Menu,
-  ChevronDown
+  ChevronDown,
+  Mail,
+  Phone,
+  UserMinus,
+  ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
-import { BackendEvent, Club, EventStatus, AVAILABLE_CATEGORIES, AVAILABLE_TAGS } from '../types';
+import { BackendEvent, Club, EventStatus, AVAILABLE_CATEGORIES, AVAILABLE_TAGS, ClubMembershipRecord, EventRegistrantRecord } from '../types';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { AttendanceCheckInModal } from '../components/attendance/AttendanceCheckInModal';
+import { EventRegistrationsList } from '../components/events/EventRegistrationsList';
+import { formatFeeAmount } from '../utils/feeDiscount';
 
 export const AdminDashboard: React.FC = () => {
   const { currentUser, logoutUser } = useAuth();
@@ -47,6 +53,14 @@ export const AdminDashboard: React.FC = () => {
 
   const [events, setEvents] = useState<BackendEvent[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [clubMembers, setClubMembers] = useState<ClubMembershipRecord[]>([]);
+  const [loadingMembers, setLoadingMembers] = useState<boolean>(false);
+  const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+  const [registrantsModalEvent, setRegistrantsModalEvent] = useState<BackendEvent | null>(null);
+  const [eventRegistrants, setEventRegistrants] = useState<EventRegistrantRecord[]>([]);
+  const [loadingRegistrants, setLoadingRegistrants] = useState<boolean>(false);
+  const [adminSectionTab, setAdminSectionTab] = useState<'events' | 'members'>('events');
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -136,6 +150,8 @@ export const AdminDashboard: React.FC = () => {
           (currentUser?.clubId && c.id === currentUser.clubId)
       );
 
+      const resolvedClubId = userClub?.id || currentUser?.clubId || '';
+
       if (userClub) {
         const clubEvents = allEvents.filter((e) => e.clubId === userClub.id);
         setEvents(clubEvents.length > 0 ? clubEvents : allEvents.filter((e) => e.clubId === userClub.id));
@@ -144,6 +160,20 @@ export const AdminDashboard: React.FC = () => {
         setEvents(clubEvents);
       } else {
         setEvents(allEvents);
+      }
+
+      if (resolvedClubId) {
+        setLoadingMembers(true);
+        try {
+          const members = await api.getClubMembers(resolvedClubId);
+          setClubMembers(members);
+        } catch (err) {
+          console.error('Failed to load club members:', err);
+        } finally {
+          setLoadingMembers(false);
+        }
+      } else {
+        setClubMembers([]);
       }
     } catch (err) {
       console.error(err);
@@ -357,6 +387,50 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  // Remove Member from Club (Admin only)
+  const handleRemoveMember = async (member: ClubMembershipRecord) => {
+    if (!currentUser?.id) return;
+    const targetClubId = member.clubId || myClub?.id || currentUser.clubId;
+    if (!targetClubId) return;
+
+    const studentLabel = member.user?.name || member.user?.email || 'this student';
+    if (!window.confirm(`Remove ${studentLabel} from your club? They will no longer receive the 10% member discount.`)) {
+      return;
+    }
+
+    setRemovingMemberId(member.id);
+    setErrorMsg(null);
+    try {
+      await api.removeClubMember(targetClubId, member.userId, currentUser.id);
+      setClubMembers((prev) => prev.filter((m) => m.id !== member.id));
+      setSuccessMsg(`${studentLabel} has been removed from your club.`);
+      setTimeout(() => setSuccessMsg(null), 3500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove club member';
+      setErrorMsg(msg);
+      setTimeout(() => setErrorMsg(null), 4000);
+    } finally {
+      setRemovingMemberId(null);
+    }
+  };
+
+  // Open Event Registrants Modal
+  const handleOpenRegistrants = async (evt: BackendEvent) => {
+    setRegistrantsModalEvent(evt);
+    setEventRegistrants([]);
+    setLoadingRegistrants(true);
+    try {
+      const data = await api.getEventRegistrations(evt.id, currentUser?.id);
+      setEventRegistrants(data);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load event registrations';
+      setErrorMsg(msg);
+      setTimeout(() => setErrorMsg(null), 4000);
+    } finally {
+      setLoadingRegistrants(false);
+    }
+  };
+
   // Requirement 4: Registration button click handler
   const handleRegistrationClick = (evt: BackendEvent) => {
     setRegistrationNotice(`Registration requested for "${evt.title}". Registration workflow is ready for configuration.`);
@@ -417,13 +491,6 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            to="/portal"
-            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs transition-all font-semibold flex items-center gap-1.5 shadow-sm"
-          >
-            <GraduationCap className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
-            <span>Student Portal</span>
-          </Link>
           <button
             onClick={toggleTheme}
             aria-label="Toggle theme"
@@ -431,6 +498,14 @@ export const AdminDashboard: React.FC = () => {
           >
             {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
           </button>
+
+          <Link
+            to="/portal"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs transition-all font-semibold flex items-center gap-1.5 shadow-sm"
+          >
+            <GraduationCap className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
+            <span>Student Portal</span>
+          </Link>
 
           {/* Menu Dropdown: Create Event, Scan Attendance, Log Out */}
           <div className="relative" ref={menuRef}>
@@ -509,6 +584,13 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
+      {errorMsg && !isCreateOpen && !isEditOpen && (
+        <div className="max-w-6xl mx-auto mt-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-300 flex items-center gap-2 animate-in fade-in">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {registrationNotice && (
         <div className="max-w-6xl mx-auto mt-4 p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-800 dark:text-indigo-300 flex items-center gap-2 animate-in fade-in">
           <Ticket className="w-4 h-4 flex-shrink-0 text-indigo-600" />
@@ -558,20 +640,8 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Right: Moderator Profile & Club Metrics */}
+            {/* Right: Club Metrics */}
             <div className="flex flex-wrap items-center gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-zinc-800 text-xs font-mono">
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-100 dark:border-zinc-800 space-y-1">
-                <span className="text-[10px] uppercase text-slate-400 block font-semibold">
-                  STUDENT PROFILE
-                </span>
-                <p className="font-semibold text-slate-900 dark:text-zinc-100">
-                  ID: {currentUser.studentId || 'N/A'}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Dept: {currentUser.department || 'General'}
-                </p>
-              </div>
-
               <div className="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 text-center min-w-[90px]">
                 <span className="text-[10px] uppercase text-indigo-600 dark:text-indigo-400 font-semibold block">
                   EVENTS
@@ -589,13 +659,181 @@ export const AdminDashboard: React.FC = () => {
                   {draftCount}
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setAdminSectionTab('members')}
+                className="p-3 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 text-center min-w-[90px] hover:border-emerald-400 dark:hover:border-emerald-700 transition-colors cursor-pointer"
+                title="View Club Members"
+              >
+                <span className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 font-semibold block">
+                  MEMBERS
+                </span>
+                <span className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                  {clubMembers.length}
+                </span>
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Events Area */}
+      {/* Main Events / Members Area */}
       <div className="max-w-6xl mx-auto mt-8 space-y-6">
+        {/* Top Section Switcher: Club Events vs Club Members */}
+        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 w-fit shadow-sm">
+          <button
+            type="button"
+            onClick={() => setAdminSectionTab('events')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+              adminSectionTab === 'events'
+                ? 'bg-gradient-to-r from-orange-600 to-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Club Events</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${adminSectionTab === 'events' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-zinc-800'}`}>
+              {events.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminSectionTab('members')}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+              adminSectionTab === 'members'
+                ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Club Members</span>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${adminSectionTab === 'members' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-zinc-800'}`}>
+              {clubMembers.length}
+            </span>
+          </button>
+        </div>
+
+        {adminSectionTab === 'members' ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Club Members</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Students enrolled as official members of your club receive an automatic 10% discount on paid events.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search members by name, email, ID..."
+                  value={memberSearchQuery}
+                  onChange={(e) => setMemberSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                />
+              </div>
+            </div>
+
+            {loadingMembers ? (
+              <LoadingSpinner message="Loading club members..." />
+            ) : (() => {
+              const filteredMembers = clubMembers.filter((m) => {
+                const q = memberSearchQuery.toLowerCase();
+                if (!q) return true;
+                return (
+                  m.user?.name?.toLowerCase().includes(q) ||
+                  m.user?.email?.toLowerCase().includes(q) ||
+                  m.user?.studentId?.toLowerCase().includes(q) ||
+                  m.user?.department?.toLowerCase().includes(q)
+                );
+              });
+
+              if (filteredMembers.length === 0) {
+                return (
+                  <div className="p-12 text-center bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+                    {clubMembers.length === 0
+                      ? 'No students have joined your club as members yet.'
+                      : 'No members match your search query.'}
+                  </div>
+                );
+              }
+
+              return (
+                <div className="bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 overflow-hidden shadow-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 text-[11px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-semibold">
+                          <th className="py-3 px-4">Student</th>
+                          <th className="py-3 px-4">Student ID</th>
+                          <th className="py-3 px-4">Department</th>
+                          <th className="py-3 px-4">Contact</th>
+                          <th className="py-3 px-4">Joined On</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70 text-xs">
+                        {filteredMembers.map((member) => (
+                          <tr key={member.id} className="hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="font-semibold text-slate-900 dark:text-zinc-100">
+                                {member.user?.name || 'Unknown Student'}
+                              </div>
+                              <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                <Mail className="w-3 h-3" />
+                                <span>{member.user?.email || '—'}</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300">
+                              {member.user?.studentId || '—'}
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 dark:text-zinc-300">
+                              <div>{member.user?.department || '—'}</div>
+                              {member.user?.preference?.graduationYear && (
+                                <div className="text-[10px] text-slate-400 font-mono">Batch {member.user.preference.graduationYear}</div>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 dark:text-zinc-400 font-mono">
+                              {member.user?.phone ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="w-3 h-3" />
+                                  {member.user.phone}
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="py-3 px-4 font-mono text-slate-500 dark:text-zinc-400">
+                              {new Date(member.joinedAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                type="button"
+                                disabled={removingMemberId === member.id}
+                                onClick={() => handleRemoveMember(member)}
+                                title="Remove student from this club"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 transition-colors disabled:opacity-50"
+                              >
+                                <UserMinus className="w-3.5 h-3.5" />
+                                <span>{removingMemberId === member.id ? 'Removing...' : 'Remove'}</span>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        ) : (
+          <>
         {/* Controls: Search and Status Filters (Requirement 4: Event Search) */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Status Filter Tabs */}
@@ -694,112 +932,114 @@ export const AdminDashboard: React.FC = () => {
               : 'No events match your current filter or search criteria.'}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredEvents.map((evt) => (
               <div
                 key={evt.id}
-                className="bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  navigate(`/events/${evt.id}`, {
+                    state: { from: 'admin', backTo: '/admin' },
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/events/${evt.id}`, {
+                      state: { from: 'admin', backTo: '/admin' },
+                    });
+                  }
+                }}
+                className="cursor-pointer group bg-white dark:bg-[#121217] border border-slate-200/80 dark:border-zinc-800/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:border-orange-500/50 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between"
               >
                 <div>
-                  {evt.bannerImage ? (
-                    <img
-                      src={evt.bannerImage}
-                      alt={evt.title}
-                      className="w-full h-36 object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-36 bg-slate-100 dark:bg-zinc-800 flex items-center justify-center font-bold text-slate-400 text-xs">
-                      No Banner Uploaded
-                    </div>
-                  )}
-
-                  <div className="p-4 space-y-2">
-                    <div className="flex items-center justify-between">
+                  <div className="relative h-28 w-full overflow-hidden bg-slate-100 dark:bg-zinc-800">
+                    {evt.bannerImage ? (
+                      <img
+                        src={evt.bannerImage}
+                        alt={evt.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center font-bold text-slate-400 text-xs">
+                        No Banner
+                      </div>
+                    )}
+                    <div className="absolute top-2.5 left-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 shadow-sm border border-slate-200/70 dark:border-zinc-700/70">
                       <Badge status={evt.status} size="sm" />
-                      <span className="text-[11px] font-mono text-slate-500 font-semibold">
-                        {Number(evt.registrationFee) === 0 ? 'FREE' : `$${evt.registrationFee}`}
+                    </div>
+                    <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-white/95 dark:bg-zinc-900/95 text-slate-800 dark:text-zinc-100 shadow-sm border border-slate-200/60 dark:border-zinc-700/60">
+                      {Number(evt.registrationFee) === 0
+                        ? 'FREE'
+                        : `৳${formatFeeAmount(Number(evt.registrationFee))}`}
+                    </span>
+                  </div>
+
+                  <div className="p-3.5 space-y-2">
+                    {evt.category && (
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
+                        {evt.category}
                       </span>
-                    </div>
+                    )}
 
-                    {/* Requirement 1: Category & Tags Display */}
-                    <div className="space-y-1 pt-1">
-                      {evt.category && (
-                        <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
-                          {evt.category}
-                        </span>
-                      )}
-
-                      {evt.tags && evt.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {evt.tags.map((t) => (
-                            <span
-                              key={t}
-                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono"
-                            >
-                              #{t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 line-clamp-1">
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
                       {evt.title}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2">
-                      {evt.description || 'No description provided.'}
-                    </p>
 
-                    <div className="text-xs text-slate-500 font-mono space-y-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{new Date(evt.date).toLocaleDateString()} • {evt.time}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="truncate">{evt.venue || 'TBA'}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Capacity: {evt.capacity} participants</span>
-                      </div>
-                    </div>
-
-                    {/* Requirement 3: Explicit Registration Deadline display on event card */}
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs font-mono flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Reg. Deadline:</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-mono">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                        <span>{new Date(evt.date).toLocaleDateString()}</span>
                       </span>
-                      <strong>
-                        {evt.registrationDeadline ? new Date(evt.registrationDeadline).toLocaleDateString() : 'Open'}
-                      </strong>
+                      <span className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-400 font-semibold opacity-80 group-hover:opacity-100">
+                        <span>Details</span>
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Event Card Management Actions (Edit & Delete only - Admins do not register for events) */}
-                <div className="p-3.5 border-t border-slate-100 dark:border-zinc-800 mt-2 flex items-center justify-end gap-2">
+                {/* Compact Card Actions (Edit, Delete & Registrants — click stops propagation) */}
+                <div
+                  className="px-3.5 py-2.5 border-t border-slate-100 dark:border-zinc-800/80 bg-slate-50/50 dark:bg-zinc-900/30 flex items-center justify-between gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
-                    onClick={() => handleOpenEdit(evt)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors text-xs flex items-center gap-1.5 font-medium"
-                    title="Edit Event Details"
+                    type="button"
+                    onClick={() => handleOpenRegistrants(evt)}
+                    className="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/60 hover:bg-indigo-600 hover:text-white transition-colors text-[11px] flex items-center gap-1 font-semibold"
+                    title="View Registered Students"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Registrants</span>
                   </button>
-                  <button
-                    onClick={() => handleDeleteEvent(evt.id)}
-                    className="p-1.5 px-2.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/50 transition-colors text-xs flex items-center gap-1 font-medium"
-                    title="Delete Event"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete</span>
-                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(evt)}
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-indigo-600 hover:bg-white dark:hover:bg-zinc-800 transition-colors text-[11px] flex items-center gap-1 font-medium"
+                      title="Edit Event Details"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteEvent(evt.id)}
+                      className="p-1.5 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/50 transition-colors text-[11px] flex items-center"
+                      title="Delete Event"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
+        )}
+          </>
         )}
       </div>
 
@@ -1264,6 +1504,20 @@ export const AdminDashboard: React.FC = () => {
         isOpen={isAttendanceModalOpen}
         onClose={() => setIsAttendanceModalOpen(false)}
       />
+
+      {/* Event Registrations Modal */}
+      <Modal
+        isOpen={Boolean(registrantsModalEvent)}
+        onClose={() => setRegistrantsModalEvent(null)}
+        title={registrantsModalEvent ? `Registrations: ${registrantsModalEvent.title}` : 'Event Registrations'}
+        subtitle="Students who registered for this event"
+        maxWidth="5xl"
+      >
+        <EventRegistrationsList
+          registrants={eventRegistrants}
+          loading={loadingRegistrants}
+        />
+      </Modal>
     </div>
   );
 };

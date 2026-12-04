@@ -9,11 +9,12 @@ import {
   Sparkles,
   Layers,
   AlertCircle,
-  Home,
   Sun,
   Moon,
   X,
-  Clock
+  Clock,
+  UserPlus,
+  UserCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -21,6 +22,7 @@ import { api } from '../services/api';
 import { Club, BackendEvent } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { SimplifiedEventCard } from '../components/events/SimplifiedEventCard';
+import { isUserAdminOfClub } from '../utils/feeDiscount';
 
 export const ClubDetailsPage: React.FC = () => {
   const { clubId } = useParams<{ clubId: string }>();
@@ -30,6 +32,8 @@ export const ClubDetailsPage: React.FC = () => {
 
   const [club, setClub] = useState<Club | null>(null);
   const [clubEvents, setClubEvents] = useState<BackendEvent[]>([]);
+  const [isMember, setIsMember] = useState(false);
+  const [joiningClub, setJoiningClub] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,9 +60,10 @@ export const ClubDetailsPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const [clubData, allEvents] = await Promise.all([
+        const [clubData, allEvents, myClubs] = await Promise.all([
           api.getSingleClub(clubId),
-          api.getAllEvents().catch(() => [] as BackendEvent[])
+          api.getAllEvents().catch(() => [] as BackendEvent[]),
+          api.getMyClubs(currentUser.id).catch(() => [])
         ]);
 
         if (!clubData) {
@@ -67,6 +72,7 @@ export const ClubDetailsPage: React.FC = () => {
         }
 
         setClub(clubData);
+        setIsMember((myClubs || []).some((m) => m.clubId === clubData.id));
         const visibleEvents = (allEvents || []).filter(
           (e) =>
             e.clubId === clubData.id &&
@@ -181,6 +187,21 @@ export const ClubDetailsPage: React.FC = () => {
     searchQuery.trim() || priceFilter !== 'all' || dateTimeFilter !== 'all' || selectedDate
   );
 
+  const isOwnClubAdmin = isUserAdminOfClub(currentUser, club);
+
+  const handleJoinClub = async () => {
+    if (!currentUser || !club || isMember || isOwnClubAdmin) return;
+    setJoiningClub(true);
+    try {
+      await api.joinClub(club.id, currentUser.id);
+      setIsMember(true);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to join club');
+    } finally {
+      setJoiningClub(false);
+    }
+  };
+
   const clearFilters = () => {
     setSearchQuery('');
     setPriceFilter('all');
@@ -215,14 +236,6 @@ export const ClubDetailsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Link
-              to="/"
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-orange-500/50 hover:bg-orange-50/70 dark:hover:bg-orange-950/30 text-xs font-semibold flex items-center gap-1.5 transition-all text-slate-700 dark:text-zinc-300"
-            >
-              <Home className="w-3.5 h-3.5 text-orange-500" />
-              <span className="hidden sm:inline">Home</span>
-            </Link>
-
             <button
               onClick={toggleTheme}
               aria-label="Toggle theme"
@@ -301,9 +314,47 @@ export const ClubDetailsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Club Metrics */}
-              <div className="flex sm:flex-row md:flex-col gap-3 shrink-0">
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-50 to-indigo-50/60 dark:from-orange-950/30 dark:to-indigo-950/30 border border-orange-200/60 dark:border-zinc-800 text-center min-w-[155px]">
+              {/* Club Metrics & Membership Action */}
+              <div className="flex flex-col gap-3 shrink-0 min-w-[190px]">
+                {isOwnClubAdmin ? (
+                  <div
+                    title="You are the admin of this club, so you cannot join it as a member"
+                    className="px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-sm cursor-default"
+                  >
+                    <Shield className="w-4 h-4" />
+                    <span>Club Admin (Your Club)</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isMember || joiningClub}
+                    onClick={handleJoinClub}
+                    title={
+                      isMember
+                        ? 'Only the Club Admin can remove members from this club'
+                        : 'Join this club to receive a 10% discount on its paid events'
+                    }
+                    className={`px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-md ${
+                      isMember
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default'
+                        : 'bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white shadow-orange-600/25 disabled:opacity-50'
+                    }`}
+                  >
+                    {isMember ? (
+                      <>
+                        <UserCheck className="w-4 h-4" />
+                        <span>Joined Member (10% Off)</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-4 h-4" />
+                        <span>{joiningClub ? 'Joining...' : 'Join Club (10% Off Events)'}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-50 to-indigo-50/60 dark:from-orange-950/30 dark:to-indigo-950/30 border border-orange-200/60 dark:border-zinc-800 text-center">
                   <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 uppercase block font-bold">
                     Total Events
                   </span>
@@ -500,6 +551,7 @@ export const ClubDetailsPage: React.FC = () => {
                   key={evt.id}
                   event={evt}
                   club={club}
+                  isClubMember={isMember}
                   onClick={() => navigate(`/events/${evt.id}`)}
                 />
               ))}

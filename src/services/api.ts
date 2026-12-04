@@ -10,7 +10,9 @@ import {
   VerifyPaymentResult,
   AttendanceResult,
   StudentRegistrationRecord,
-  SuperAdminAnalyticsData
+  SuperAdminAnalyticsData,
+  ClubMembershipRecord,
+  EventRegistrantRecord
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
@@ -251,8 +253,56 @@ class ApiService {
     return this.request<StudentRegistrationRecord[]>(`/students/my-registrations${query}`);
   }
 
+  async getEventRegistrations(eventId: string, adminUserId?: string): Promise<EventRegistrantRecord[]> {
+    const params = new URLSearchParams({ eventId });
+    if (adminUserId) params.append('adminUserId', adminUserId);
+    return this.request<EventRegistrantRecord[]>(`/events/event-registrations?${params.toString()}`);
+  }
+
   async getSuperAdminAnalytics(): Promise<SuperAdminAnalyticsData> {
     return this.request<SuperAdminAnalyticsData>('/clubs/analytics');
+  }
+
+  // ================= CLUB MEMBERSHIP APIs =================
+  async joinClub(clubId: string, userId?: string): Promise<ClubMembershipRecord> {
+    return this.request<ClubMembershipRecord>('/students/join-club', {
+      method: 'POST',
+      body: JSON.stringify({ clubId, userId }),
+    });
+  }
+
+  async removeClubMember(
+    clubId: string,
+    memberUserId: string,
+    adminUserId?: string
+  ): Promise<{ success: boolean; message?: string }> {
+    const params = new URLSearchParams({ clubId, memberUserId });
+    if (adminUserId) params.append('adminUserId', adminUserId);
+    return this.request<{ success: boolean; message?: string }>(`/clubs/remove-member?${params.toString()}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getMyClubs(userId?: string): Promise<ClubMembershipRecord[]> {
+    const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return this.request<ClubMembershipRecord[]>(`/students/my-clubs${query}`);
+  }
+
+  async getClubMembers(clubId: string): Promise<ClubMembershipRecord[]> {
+    return this.request<ClubMembershipRecord[]>(`/clubs/members?clubId=${encodeURIComponent(clubId)}`);
+  }
+
+  async sendAdminEmail(payload: {
+    recipientEmail: string;
+    subject: string;
+    body: string;
+    clubName?: string;
+    adminName?: string;
+  }): Promise<{ success?: boolean; message?: string }> {
+    return this.request<{ success?: boolean; message?: string }>('/clubs/send-admin-email', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 }
 

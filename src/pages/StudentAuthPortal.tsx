@@ -36,11 +36,14 @@ import {
   Sun,
   Moon,
   Menu,
-  ChevronDown
+  ChevronDown,
+  UserPlus,
+  UserCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
+import { isUserAdminOfClub } from '../utils/feeDiscount';
 import {
   Club,
   BackendEvent,
@@ -50,7 +53,8 @@ import {
   AVAILABLE_HOBBIES,
   AVAILABLE_INTERESTS,
   TicketInfo,
-  StudentRegistrationRecord
+  StudentRegistrationRecord,
+  ClubMembershipRecord
 } from '../types';
 import { SimplifiedEventCard } from '../components/events/SimplifiedEventCard';
 import { CategoryEventSections } from '../components/events/CategoryEventSections';
@@ -155,6 +159,9 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
   const [registrationAttendanceFilter, setRegistrationAttendanceFilter] = useState<'all' | 'attended' | 'upcoming'>('all');
 
   const [clubSearchQuery, setClubSearchQuery] = useState('');
+  const [clubDirectoryTab, setClubDirectoryTab] = useState<'all' | 'joined'>('all');
+  const [myMemberships, setMyMemberships] = useState<ClubMembershipRecord[]>([]);
+  const [joiningClubId, setJoiningClubId] = useState<string | null>(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
@@ -215,9 +222,20 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     }
   };
 
+  const loadMyClubs = async () => {
+    if (!currentUser?.id) return;
+    try {
+      const memberships = await api.getMyClubs(currentUser.id);
+      setMyMemberships(memberships || []);
+    } catch (err) {
+      console.error('Failed to load joined clubs:', err);
+    }
+  };
+
   useEffect(() => {
     if (currentUser) {
       loadMyRegistrations();
+      loadMyClubs();
 
       api.getAllClubs()
         .then((fetchedClubs) => {
@@ -448,12 +466,16 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
         return;
       }
 
-      // Paid event: Launch authentic mock bKash payment modal
+      // Paid event: Launch authentic mock bKash payment modal with backend-calculated discounted amount
       if (regResult.paymentId) {
         setIsEventDetailsOpen(false);
+        const payableAmount =
+          typeof regResult.amount === 'number' && !Number.isNaN(regResult.amount)
+            ? regResult.amount
+            : Number(regResult.amount) || fee;
         setBkashPaymentSession({
           paymentId: regResult.paymentId,
-          amount: fee,
+          amount: payableAmount,
           event: evt
         });
         setIsBkashOpen(true);
@@ -591,8 +613,34 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
     return getRecommendedEvents(currentUser, events, clubs, confirmedEventIds, 12);
   }, [currentUser, events, clubs, myRegistrations]);
 
-  // Requirement 4: Filter clubs for the "Clubs" tab directory
+  const joinedClubIds = useMemo(
+    () => new Set(myMemberships.map((m) => m.clubId)),
+    [myMemberships]
+  );
+
+  const handleJoinClub = async (e: React.MouseEvent, clubId: string) => {
+    e.stopPropagation();
+    const targetClub = clubs.find((c) => c.id === clubId);
+    if (!currentUser?.id || joinedClubIds.has(clubId) || isUserAdminOfClub(currentUser, targetClub)) {
+      return;
+    }
+    setJoiningClubId(clubId);
+    try {
+      const created = await api.joinClub(clubId, currentUser.id);
+      setMyMemberships((prev) => [created, ...prev.filter((m) => m.clubId !== clubId)]);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to join club');
+    } finally {
+      setJoiningClubId(null);
+    }
+  };
+
+  // Requirement 4: Filter clubs for the "Clubs" tab directory (All Clubs vs Joined Clubs)
+  const joinedClubsCount = clubs.filter((c) => joinedClubIds.has(c.id)).length;
   const filteredClubs = clubs.filter((c) => {
+    if (clubDirectoryTab === 'joined' && !joinedClubIds.has(c.id)) {
+      return false;
+    }
     const q = clubSearchQuery.toLowerCase();
     return (
       c.name.toLowerCase().includes(q) ||
@@ -914,6 +962,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
               <CategoryEventSections
                 events={filteredPublishedEvents}
                 clubs={clubs}
+                joinedClubIds={joinedClubIds}
                 onSelectEvent={handleCardClick}
               />
             )}
@@ -953,6 +1002,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                     event={rec.event}
                     club={hostingClub}
                     matchPercent={rec.matchPercent}
+                    isClubMember={joinedClubIds.has(rec.event.clubId)}
                     onClick={() => handleCardClick(rec.event)}
                   />
                 );
@@ -963,26 +1013,72 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
       )}
 
       {/* ============================================================== */}
-      {/* REQUIREMENT 3: CLUBS LIST ONLY (CLICK OPENS DEDICATED /clubs/:id PAGE) */}
+      {/* REQUIREMENT 3: CLUBS DIRECTORY (ALL CLUBS vs JOINED CLUBS)     */}
       {/* ============================================================== */}
       {studentPortalTab === 'clubs' && (
         <div className="max-w-6xl mx-auto relative z-10 mt-8 space-y-6 animate-fade-up">
-          {/* Header with Search */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-extrabold flex items-center gap-2">
-                <Building className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                <span>University Clubs Directory</span>
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60">
-                  {clubs.length} Clubs
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono mt-1">
-                Click on any club below to view its details, events, price & date filters in a dedicated page.
-              </p>
+          {/* Header with Sub-tabs (All Clubs | Joined Clubs) & Search */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-3">
+              <div>
+                <h2 className="text-xl font-extrabold flex items-center gap-2">
+                  <Building className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                  <span>University Clubs Directory</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono mt-1">
+                  Join any club as a member to unlock an automatic 10% discount on its paid events.
+                </p>
+              </div>
+
+              {/* 2 Sub-tabs inside Menu -> Clubs: All Clubs | Joined Clubs */}
+              <div className="inline-flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setClubDirectoryTab('all')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    clubDirectoryTab === 'all'
+                      ? 'bg-gradient-to-r from-orange-600 to-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <Building className="w-3.5 h-3.5" />
+                  <span>All Clubs</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 rounded-full ${
+                      clubDirectoryTab === 'all'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white dark:bg-zinc-800 text-slate-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    {clubs.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setClubDirectoryTab('joined')}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    clubDirectoryTab === 'joined'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Joined Clubs</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 rounded-full ${
+                      clubDirectoryTab === 'joined'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {joinedClubsCount}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div className="w-full sm:w-80 relative">
+            <div className="w-full lg:w-80 relative self-start lg:self-end">
               <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-orange-500/80" />
               <input
                 type="text"
@@ -997,8 +1093,21 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
           {/* Clubs Directory Grid */}
           <div>
             {filteredClubs.length === 0 ? (
-              <div className="p-10 text-center bg-white/90 dark:bg-[#121217]/90 rounded-3xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
-                No clubs found matching your search.
+              <div className="p-10 text-center bg-white/90 dark:bg-[#121217]/90 rounded-3xl border border-slate-200 dark:border-zinc-800 space-y-3">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+                  {clubDirectoryTab === 'joined' && !clubSearchQuery.trim()
+                    ? 'You have not joined any clubs yet. Switch to All Clubs to become a member!'
+                    : 'No clubs found matching your search.'}
+                </p>
+                {clubDirectoryTab === 'joined' && (
+                  <button
+                    type="button"
+                    onClick={() => setClubDirectoryTab('all')}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 text-white text-xs font-bold shadow-sm"
+                  >
+                    Browse All Clubs
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1006,48 +1115,108 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
                   const clubEventsCount = events.filter(
                     (e) => e.clubId === club.id && (e.status === 'PUBLISHED' || e.status === 'COMPLETED')
                   ).length;
+                  const isOwnAdminClub = isUserAdminOfClub(currentUser, club);
+                  const isJoined = !isOwnAdminClub && joinedClubIds.has(club.id);
+                  const isUpdating = joiningClubId === club.id;
 
                   return (
-                    <button
+                    <div
                       key={club.id}
-                      type="button"
                       onClick={() => navigate(`/clubs/${club.id}`)}
-                      className="p-5 rounded-3xl text-left bg-white/95 dark:bg-[#121217]/95 backdrop-blur-sm border border-slate-200/80 dark:border-zinc-800/80 hover:border-orange-500/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4 w-full group relative overflow-hidden"
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          navigate(`/clubs/${club.id}`);
+                        }
+                      }}
+                      className="cursor-pointer p-5 rounded-3xl text-left bg-white/95 dark:bg-[#121217]/95 backdrop-blur-sm border border-slate-200/80 dark:border-zinc-800/80 hover:border-orange-500/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-4 w-full group relative overflow-hidden"
                     >
                       <div className="absolute top-0 right-0 w-28 h-28 bg-gradient-to-br from-orange-500/10 to-indigo-500/10 rounded-full blur-2xl pointer-events-none group-hover:from-orange-500/20 group-hover:to-indigo-500/20 transition-all" />
 
-                      <div className="flex items-start gap-3.5 relative z-10">
-                        {club.profileImage ? (
-                          <img
-                            src={club.profileImage}
-                            alt={club.name}
-                            className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700 ring-2 ring-orange-500/20 shadow-sm"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-orange-500 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-md shadow-orange-500/20">
-                            {club.name.slice(0, 2).toUpperCase()}
+                      <div className="space-y-3 relative z-10">
+                        <div className="flex items-start gap-3.5">
+                          {club.profileImage ? (
+                            <img
+                              src={club.profileImage}
+                              alt={club.name}
+                              className="w-14 h-14 rounded-2xl object-cover shrink-0 border border-slate-200 dark:border-zinc-700 ring-2 ring-orange-500/20 shadow-sm"
+                            />
+                          ) : (
+                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-orange-500 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-md shadow-orange-500/20">
+                              {club.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <h4 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                              {club.name}
+                            </h4>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                              {club.description || 'Official university club organizing campus workshops, seminars & competitions.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isJoined && (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 text-[10px] font-mono font-bold">
+                            <UserCheck className="w-3 h-3" />
+                            <span>Member • 10% Event Discount Active</span>
                           </div>
                         )}
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <h4 className="font-bold text-base text-slate-900 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
-                            {club.name}
-                          </h4>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                            {club.description || 'Official university club organizing campus workshops, seminars & competitions.'}
-                          </p>
-                        </div>
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 relative z-10">
                         <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/40">
                           {clubEventsCount} {clubEventsCount === 1 ? 'Event' : 'Events'}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-                          <span>View Club</span>
-                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                        </span>
+
+                        <div className="flex items-center gap-2">
+                          {isOwnAdminClub ? (
+                            <span
+                              title="You are the admin of this club, so you cannot join it as a member"
+                              className="px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 cursor-default"
+                            >
+                              <Shield className="w-3 h-3" />
+                              <span>Club Admin</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isJoined || isUpdating}
+                              onClick={(e) => handleJoinClub(e, club.id)}
+                              title={
+                                isJoined
+                                  ? 'Joined Member — Only the Club Admin can remove members'
+                                  : 'Join this club to unlock 10% off paid events'
+                              }
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-all border ${
+                                isJoined
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 cursor-default'
+                                  : 'bg-gradient-to-r from-orange-600 to-indigo-600 text-white border-transparent shadow-sm hover:opacity-95 disabled:opacity-50'
+                              }`}
+                            >
+                              {isJoined ? (
+                                <>
+                                  <UserCheck className="w-3 h-3" />
+                                  <span>Joined</span>
+                                </>
+                              ) : (
+                                <>
+                                  <UserPlus className="w-3 h-3" />
+                                  <span>{isUpdating ? 'Joining...' : 'Join Club'}</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                            <span>View</span>
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                          </span>
+                        </div>
                       </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -1692,6 +1861,7 @@ export const StudentAuthPortal: React.FC<StudentAuthPortalProps> = ({ defaultTab
         }}
         onRegister={handleInitiateRegister}
         isRegistering={isRegistering}
+        isClubMember={Boolean(selectedEventForDetails && joinedClubIds.has(selectedEventForDetails.clubId))}
       />
 
       {/* 2. Mock bKash Payment Modal */}

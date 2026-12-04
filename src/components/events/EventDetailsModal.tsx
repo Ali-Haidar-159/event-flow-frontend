@@ -14,6 +14,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { BackendEvent, Club } from '../../types';
+import { computeMemberFee, formatFeeAmount } from '../../utils/feeDiscount';
 
 interface EventDetailsModalProps {
   event: BackendEvent | null;
@@ -22,6 +23,7 @@ interface EventDetailsModalProps {
   onClose: () => void;
   onRegister: (event: BackendEvent) => void;
   isRegistering?: boolean;
+  isClubMember?: boolean;
 }
 
 export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
@@ -31,12 +33,15 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
   onClose,
   onRegister,
   isRegistering = false,
+  isClubMember = false,
 }) => {
   if (!isOpen || !event) return null;
 
   const isCompleted = event.status === 'COMPLETED';
-  const feeNumber = Number(event.registrationFee);
-  const isFree = isNaN(feeNumber) || feeNumber === 0;
+  const { originalFee, finalFee, discountAmount, isFree, hasDiscount } = computeMemberFee(
+    event.registrationFee,
+    isClubMember
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
@@ -134,9 +139,25 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
               <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 block uppercase font-semibold">
                 Entry Fee
               </span>
-              <strong className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
-                {isFree ? 'FREE' : `৳${event.registrationFee}`}
-              </strong>
+              {hasDiscount ? (
+                <div className="space-y-0.5">
+                  <div className="flex items-center justify-end sm:justify-center gap-1.5">
+                    <span className="text-xs font-mono line-through text-slate-400">
+                      ৳{formatFeeAmount(originalFee)}
+                    </span>
+                    <strong className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      ৳{formatFeeAmount(finalFee)}
+                    </strong>
+                  </div>
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    10% Member Discount (-৳{formatFeeAmount(discountAmount)})
+                  </span>
+                </div>
+              ) : (
+                <strong className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
+                  {isFree ? 'FREE' : `৳${formatFeeAmount(originalFee)}`}
+                </strong>
+              )}
             </div>
           </div>
 
@@ -254,7 +275,15 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
               className="flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Ticket className="w-4 h-4" />
-              <span>{isRegistering ? 'Processing Registration...' : isFree ? 'Register for Event (FREE)' : `Register for Event (৳${event.registrationFee})`}</span>
+              <span>
+                {isRegistering
+                  ? 'Processing Registration...'
+                  : isFree
+                    ? 'Register for Event (FREE)'
+                    : hasDiscount
+                      ? `Register for Event (৳${formatFeeAmount(finalFee)} • 10% Off)`
+                      : `Register for Event (৳${formatFeeAmount(originalFee)})`}
+              </span>
             </button>
           )}
         </div>

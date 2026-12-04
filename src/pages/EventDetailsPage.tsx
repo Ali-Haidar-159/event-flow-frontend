@@ -21,10 +21,13 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
-import { BackendEvent, Club, EventStatus, TicketInfo } from '../types';
+import { BackendEvent, Club, EventStatus, TicketInfo, EventRegistrantRecord } from '../types';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import { Modal } from '../components/common/Modal';
 import { BkashPaymentModal } from '../components/payment/BkashPaymentModal';
 import { EventTicketModal } from '../components/ticket/EventTicketModal';
+import { EventRegistrationsList } from '../components/events/EventRegistrationsList';
+import { computeMemberFee, formatFeeAmount, isUserAdminOfClub } from '../utils/feeDiscount';
 
 export const EventDetailsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
@@ -35,16 +38,33 @@ export const EventDetailsPage: React.FC = () => {
 
   const navState = (location.state as { from?: string; backTo?: string } | null) || null;
   const isSuperAdminView = Boolean(superAdmin) && (!currentUser || navState?.from === 'super-admin');
-  const backTarget = isSuperAdminView ? (navState?.backTo || '/super-admin?tab=events') : '/portal';
-
   const [event, setEvent] = useState<BackendEvent | null>(null);
   const [club, setClub] = useState<Club | null>(null);
+  const isAdminView =
+    !isSuperAdminView &&
+    Boolean(currentUser?.role === 'ADMIN') &&
+    (navState?.from === 'admin' || isUserAdminOfClub(currentUser, club || (event?.clubId ? { id: event.clubId } : null)));
+  const canViewRegistrants = isSuperAdminView || isAdminView;
+  const backTarget = isSuperAdminView
+    ? (navState?.backTo || '/super-admin?tab=events')
+    : isAdminView || navState?.from === 'admin'
+      ? (navState?.backTo || '/admin')
+      : '/portal';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Admin Event Registrations state
+  const [registrants, setRegistrants] = useState<EventRegistrantRecord[]>([]);
+  const [loadingRegistrants, setLoadingRegistrants] = useState(false);
+  const [isRegistrantsModalOpen, setIsRegistrantsModalOpen] = useState(false);
 
   // Super Admin governance state
   const [govUpdating, setGovUpdating] = useState(false);
   const [govNotice, setGovNotice] = useState<string | null>(null);
+
+  // Student club membership state (10% event fee discount for joined club members)
+  const [joinedClubIds, setJoinedClubIds] = useState<Set<string>>(new Set());
+  const [joiningClub, setJoiningClub] = useState(false);
 
   // Registration & Payment state
   const [isRegistering, setIsRegistering] = useState(false);
@@ -76,9 +96,10 @@ export const EventDetailsPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const [eventData, allClubs] = await Promise.all([
+        const [eventData, allClubs, myMemberships] = await Promise.all([
           api.getSingleEvent(eventId),
-          api.getAllClubs().catch(() => [] as Club[])
+          api.getAllClubs().catch(() => [] as Club[]),
+          currentUser ? api.getMyClubs(currentUser.id).catch(() => []) : Promise.resolve([])
         ]);
 
         if (!eventData) {
@@ -89,6 +110,25 @@ export const EventDetailsPage: React.FC = () => {
         setEvent(eventData);
         const hostClub = allClubs.find((c) => c.id === eventData.clubId);
         setClub(hostClub || null);
+        setJoinedClubIds(new Set((myMemberships || []).map((m) => m.clubId)));
+
+        const shouldLoadRegistrants =
+          isSuperAdminView ||
+          (Boolean(currentUser?.role === 'ADMIN') &&
+            (navState?.from === 'admin' || isUserAdminOfClub(currentUser, hostClub || { id: eventData.clubId })));
+        const actingUserId = isSuperAdminView ? superAdmin?.id : currentUser?.id;
+
+        if (shouldLoadRegistrants) {
+          setLoadingRegistrants(true);
+          try {
+            const regs = await api.getEventRegistrations(eventData.id, actingUserId);
+            setRegistrants(regs);
+          } catch (regErr) {
+            console.error('Failed to load event registrants:', regErr);
+          } finally {
+            setLoadingRegistrants(false);
+          }
+        }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Failed to load event details';
         setError(msg);
@@ -181,11 +221,15 @@ export const EventDetailsPage: React.FC = () => {
         return;
       }
 
-      // Paid event: launch mock bKash modal
+      // Paid event: launch mock bKash modal with backend-calculated fee (includes 10% member discount if joined)
       if (regResult.paymentId) {
+        const payableAmount =
+          typeof regResult.amount === 'number' && !Number.isNaN(regResult.amount)
+            ? regResult.amount
+            : Number(regResult.amount) || finalFee;
         setBkashPaymentSession({
           paymentId: regResult.paymentId,
-          amount: fee
+          amount: payableAmount
         });
         setIsBkashOpen(true);
       }
@@ -271,15 +315,41 @@ export const EventDetailsPage: React.FC = () => {
           className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md inline-flex items-center gap-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{isSuperAdminView ? 'Return to Super Admin Dashboard' : 'Return to Student Portal'}</span>
+          <span>
+            {isSuperAdminView
+              ? 'Return to Super Admin Dashboard'
+              : isAdminView || navState?.from === 'admin'
+                ? 'Return to Admin Dashboard'
+                : 'Return to Student Portal'}
+          </span>
         </button>
       </div>
     );
   }
 
-  const fee = Number(event.registrationFee);
-  const isFree = isNaN(fee) || fee === 0;
+  const isOwnClubAdmin = isUserAdminOfClub(currentUser, club || (event.clubId ? { id: event.clubId } : null));
+  const isClubMember = !isSuperAdminView && !isOwnClubAdmin && joinedClubIds.has(event.clubId);
+  const {
+    originalFee: fee,
+    finalFee,
+    discountAmount,
+    isFree,
+    hasDiscount,
+  } = computeMemberFee(event.registrationFee, isClubMember);
   const isCompleted = event.status === 'COMPLETED';
+
+  const handleJoinHostingClub = async () => {
+    if (!currentUser || !event.clubId || isClubMember || isOwnClubAdmin) return;
+    setJoiningClub(true);
+    try {
+      await api.joinClub(event.clubId, currentUser.id);
+      setJoinedClubIds((prev) => new Set(prev).add(event.clubId));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to join club');
+    } finally {
+      setJoiningClub(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-900 dark:text-zinc-100 relative overflow-x-hidden transition-colors duration-200">
@@ -408,9 +478,19 @@ export const EventDetailsPage: React.FC = () => {
 
             {/* Price Pill Overlay */}
             <div className="absolute top-4 right-4">
-              <span className="px-3.5 py-1.5 rounded-2xl font-mono text-sm font-bold bg-white text-slate-900 shadow-lg flex items-center gap-1">
-                {isFree ? 'FREE ENTRY' : `৳${fee}`}
-              </span>
+              {hasDiscount ? (
+                <div className="px-3.5 py-1.5 rounded-2xl font-mono bg-white text-slate-900 shadow-lg flex items-center gap-2">
+                  <span className="text-xs line-through text-slate-400">৳{formatFeeAmount(fee)}</span>
+                  <span className="text-sm font-black text-emerald-600">৳{formatFeeAmount(finalFee)}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 text-[10px] font-bold">
+                    -10%
+                  </span>
+                </div>
+              ) : (
+                <span className="px-3.5 py-1.5 rounded-2xl font-mono text-sm font-bold bg-white text-slate-900 shadow-lg flex items-center gap-1">
+                  {isFree ? 'FREE ENTRY' : `৳${formatFeeAmount(fee)}`}
+                </span>
+              )}
             </div>
 
             {/* Title Overlay in Banner */}
@@ -526,37 +606,73 @@ export const EventDetailsPage: React.FC = () => {
 
             {/* Hosting Club Profile Card */}
             {club && (
-              <div className="p-6 rounded-3xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 shadow-sm flex items-start gap-4">
-                {club.profileImage ? (
-                  <img
-                    src={club.profileImage}
-                    alt={club.name}
-                    className="w-14 h-14 rounded-2xl object-cover ring-2 ring-indigo-500/20 shadow-md shrink-0"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-xl flex items-center justify-center shrink-0">
-                    {club.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="space-y-1 flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 truncate">
-                      {club.name}
-                    </h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-semibold uppercase">
-                      Organizer
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2">
-                    {club.description || 'Official student organization.'}
-                  </p>
-                  {club.admin && (
-                    <p className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5 pt-1">
-                      <Shield className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>Moderator: <strong>{club.admin}</strong></span>
-                    </p>
+              <div className="p-6 rounded-3xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-4 flex-1 min-w-0">
+                  {club.profileImage ? (
+                    <img
+                      src={club.profileImage}
+                      alt={club.name}
+                      className="w-14 h-14 rounded-2xl object-cover ring-2 ring-indigo-500/20 shadow-md shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white font-bold text-xl flex items-center justify-center shrink-0">
+                      {club.name.charAt(0).toUpperCase()}
+                    </div>
                   )}
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100 truncate">
+                        {club.name}
+                      </h3>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-semibold uppercase">
+                        Organizer
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2">
+                      {club.description || 'Official student organization.'}
+                    </p>
+                    {club.admin && (
+                      <p className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5 pt-1">
+                        <Shield className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>Moderator: <strong>{club.admin}</strong></span>
+                      </p>
+                    )}
+                  </div>
                 </div>
+
+                {!isSuperAdminView && currentUser && (
+                  isOwnClubAdmin ? (
+                    <span
+                      title="You are the admin of this club, so you cannot join it as a member"
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 border bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1.5 cursor-default"
+                    >
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>Club Admin (Your Club)</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isClubMember || joiningClub}
+                      onClick={handleJoinHostingClub}
+                      title={
+                        isClubMember
+                          ? 'Joined Member — Only the Club Admin can remove members'
+                          : 'Join hosting club to unlock 10% off paid events'
+                      }
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 transition-all border ${
+                        isClubMember
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 cursor-default'
+                          : 'bg-gradient-to-r from-orange-600 to-indigo-600 text-white border-transparent shadow-md hover:opacity-95 disabled:opacity-50'
+                      }`}
+                    >
+                      {isClubMember
+                        ? 'Club Member ✓ (10% Off)'
+                        : joiningClub
+                          ? 'Joining...'
+                          : 'Join Club (Get 10% Off)'}
+                    </button>
+                  )
+                )}
               </div>
             )}
           </div>
@@ -565,16 +681,44 @@ export const EventDetailsPage: React.FC = () => {
           <div className="space-y-6">
             <div className="sticky top-24 p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 shadow-xl space-y-6">
               {/* Pricing & Status */}
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <span className="text-xs font-mono uppercase text-slate-400 block font-semibold">
                   REGISTRATION ADMISSION
                 </span>
-                <div className="flex items-baseline gap-2">
-                  <strong className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
-                    {isFree ? 'FREE' : `৳${fee}`}
-                  </strong>
-                  <span className="text-xs text-slate-400 font-mono">/ ticket</span>
-                </div>
+                {hasDiscount ? (
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-2.5 flex-wrap">
+                      <span className="text-lg font-mono line-through text-slate-400">
+                        ৳{formatFeeAmount(fee)}
+                      </span>
+                      <strong className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                        ৳{formatFeeAmount(finalFee)}
+                      </strong>
+                      <span className="text-xs text-slate-400 font-mono">/ ticket</span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-[11px] font-mono text-emerald-700 dark:text-emerald-300 space-y-0.5">
+                      <div className="flex justify-between">
+                        <span>Main Fee:</span>
+                        <span>৳{formatFeeAmount(fee)}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold">
+                        <span>Member Discount (10%):</span>
+                        <span>-৳{formatFeeAmount(discountAmount)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold pt-1 border-t border-emerald-200/70 dark:border-emerald-800/60">
+                        <span>After Discount:</span>
+                        <span>৳{formatFeeAmount(finalFee)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-baseline gap-2">
+                    <strong className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+                      {isFree ? 'FREE' : `৳${formatFeeAmount(fee)}`}
+                    </strong>
+                    <span className="text-xs text-slate-400 font-mono">/ ticket</span>
+                  </div>
+                )}
               </div>
 
               {/* Deadline Box */}
@@ -594,92 +738,153 @@ export const EventDetailsPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Action Button / Super Admin Governance Controls */}
-              {isSuperAdminView ? (
-                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                  <span className="text-[11px] font-mono uppercase text-slate-400 font-semibold block">
-                    Super Admin Governance
-                  </span>
-
-                  {govNotice && (
-                    <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>{govNotice}</span>
+              {/* Action Button / Super Admin & Club Admin Governance Controls */}
+              {(() => {
+                const registrantsSummary = (
+                  <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                    <div className="grid grid-cols-2 gap-2.5 text-center font-mono">
+                      <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/50">
+                        <span className="text-[10px] uppercase text-indigo-600 dark:text-indigo-400 block font-semibold">
+                          Registered
+                        </span>
+                        <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300">
+                          {registrants.length}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/50">
+                        <span className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 block font-semibold">
+                          Present
+                        </span>
+                        <span className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                          {registrants.filter((r) => r.isAttended).length}
+                        </span>
+                      </div>
                     </div>
-                  )}
 
-                  {event.status === 'DRAFT' && (
                     <button
                       type="button"
-                      disabled={govUpdating}
-                      onClick={() => handleSuperAdminStatusChange('PUBLISHED')}
-                      className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                      onClick={() => setIsRegistrantsModalOpen(true)}
+                      className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-orange-600/20 flex items-center justify-center gap-2 transition-all"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Approve &amp; Publish Event</span>
+                      <Users className="w-4 h-4" />
+                      <span>Registered Students ({registrants.length})</span>
                     </button>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 block">
-                      Event Status
-                    </label>
-                    <select
-                      value={event.status}
-                      disabled={govUpdating}
-                      onChange={(e) => handleSuperAdminStatusChange(e.target.value as EventStatus)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-800 dark:text-zinc-200 outline-none focus:ring-2 focus:ring-orange-500/40"
-                    >
-                      <option value="DRAFT">DRAFT</option>
-                      <option value="PUBLISHED">PUBLISHED</option>
-                      <option value="COMPLETED">COMPLETED</option>
-                      <option value="CANCELLED">CANCELLED</option>
-                    </select>
                   </div>
+                );
 
-                  <button
-                    type="button"
-                    disabled={govUpdating}
-                    onClick={handleSuperAdminDeleteEvent}
-                    className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>Delete Event</span>
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {isCompleted ? (
-                    <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-center text-xs font-mono text-slate-400 font-semibold">
-                      This Event has Concluded
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleInitiateRegister}
-                      disabled={isRegistering}
-                      className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
-                    >
-                      <Ticket className="w-4 h-4" />
-                      <span>
-                        {isRegistering ? 'Processing...' : 'Register Event'}
+                if (isSuperAdminView) {
+                  return (
+                    <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                      <span className="text-[11px] font-mono uppercase text-slate-400 font-semibold block">
+                        Super Admin Governance
                       </span>
-                    </button>
-                  )}
 
-                  {/* Security note */}
-                  <div className="text-[11px] font-mono text-slate-400 space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
-                    <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Instant verified Ticket with QR Code</span>
+                      {govNotice && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <span>{govNotice}</span>
+                        </div>
+                      )}
+
+                      {event.status === 'DRAFT' && (
+                        <button
+                          type="button"
+                          disabled={govUpdating}
+                          onClick={() => handleSuperAdminStatusChange('PUBLISHED')}
+                          className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Approve &amp; Publish Event</span>
+                        </button>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 block">
+                          Event Status
+                        </label>
+                        <select
+                          value={event.status}
+                          disabled={govUpdating}
+                          onChange={(e) => handleSuperAdminStatusChange(e.target.value as EventStatus)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-xs font-mono font-semibold text-slate-800 dark:text-zinc-200 outline-none focus:ring-2 focus:ring-orange-500/40"
+                        >
+                          <option value="DRAFT">DRAFT</option>
+                          <option value="PUBLISHED">PUBLISHED</option>
+                          <option value="COMPLETED">COMPLETED</option>
+                          <option value="CANCELLED">CANCELLED</option>
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={govUpdating}
+                        onClick={handleSuperAdminDeleteEvent}
+                        className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Delete Event</span>
+                      </button>
+
+                      {registrantsSummary}
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Shield className="w-3.5 h-3.5 shrink-0" />
-                      <span>Automatic attendance check-in enabled</span>
+                  );
+                }
+
+                if (isAdminView) {
+                  return (
+                    <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                      <span className="text-[11px] font-mono uppercase text-slate-400 font-semibold block">
+                        Club Moderator Overview
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(backTarget)}
+                        className="w-full py-3 px-4 rounded-2xl bg-slate-900 dark:bg-zinc-800 hover:bg-slate-800 dark:hover:bg-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Back to Admin Dashboard</span>
+                      </button>
+
+                      {registrantsSummary}
                     </div>
-                  </div>
-                </>
-              )}
+                  );
+                }
+
+                return (
+                  <>
+                    {isCompleted ? (
+                      <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 text-center text-xs font-mono text-slate-400 font-semibold">
+                        This Event has Concluded
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleInitiateRegister}
+                        disabled={isRegistering}
+                        className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-orange-600/25 hover:shadow-orange-600/40 transition-all flex items-center justify-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
+                      >
+                        <Ticket className="w-4 h-4" />
+                        <span>
+                          {isRegistering ? 'Processing...' : 'Register Event'}
+                        </span>
+                      </button>
+                    )}
+
+                    {/* Security note */}
+                    <div className="text-[11px] font-mono text-slate-400 space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                      <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Instant verified Ticket with QR Code</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-500">
+                        <Shield className="w-3.5 h-3.5 shrink-0" />
+                        <span>Automatic attendance check-in enabled</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -706,6 +911,22 @@ export const EventDetailsPage: React.FC = () => {
         onClose={() => setIsTicketModalOpen(false)}
         ticket={generatedTicket}
       />
+
+      {/* Admin / Super Admin Event Registrations Modal */}
+      {canViewRegistrants && (
+        <Modal
+          isOpen={isRegistrantsModalOpen}
+          onClose={() => setIsRegistrantsModalOpen(false)}
+          title={`Registered Students — ${event.title}`}
+          subtitle="Students who registered for this event"
+          maxWidth="5xl"
+        >
+          <EventRegistrationsList
+            registrants={registrants}
+            loading={loadingRegistrants}
+          />
+        </Modal>
+      )}
     </div>
   );
 };

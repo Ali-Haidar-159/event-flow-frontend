@@ -13,6 +13,7 @@ import {
   Building,
 } from 'lucide-react';
 import { BackendEvent, Club } from '../../types';
+import { computeMemberFee, formatFeeAmount } from '../../utils/feeDiscount';
 
 export type BroadCategoryKey =
   | 'Academic & Career'
@@ -80,6 +81,7 @@ interface CategoryEventSectionsProps {
   clubs: Club[];
   onSelectEvent: (evt: BackendEvent) => void;
   showStatusOnBadge?: boolean;
+  joinedClubIds?: Set<string>;
 }
 
 const STATUS_BADGE_STYLES: Record<string, string> = {
@@ -94,6 +96,7 @@ export const CategoryEventSections: React.FC<CategoryEventSectionsProps> = ({
   clubs,
   onSelectEvent,
   showStatusOnBadge = false,
+  joinedClubIds,
 }) => {
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
@@ -164,8 +167,11 @@ export const CategoryEventSections: React.FC<CategoryEventSectionsProps> = ({
             <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {displayedEvents.map((evt) => {
                 const club = clubs.find((c) => c.id === evt.clubId);
-                const feeNum = Number(evt.registrationFee);
-                const isFree = Number.isNaN(feeNum) || feeNum === 0;
+                const isMember = Boolean(joinedClubIds?.has(evt.clubId));
+                const { originalFee, finalFee, isFree, hasDiscount } = computeMemberFee(
+                  evt.registrationFee,
+                  isMember
+                );
                 const eventDate = new Date(evt.date);
                 const monthLabel = Number.isNaN(eventDate.getTime())
                   ? 'TBA'
@@ -251,11 +257,22 @@ export const CategoryEventSections: React.FC<CategoryEventSectionsProps> = ({
 
                         <div className="text-right">
                           <span className="block text-[10px] font-mono text-slate-400 leading-none mb-0.5">
-                            Price
+                            {hasDiscount ? 'Member (-10%)' : 'Price'}
                           </span>
-                          <span className="block text-base font-black text-slate-900 dark:text-white leading-tight">
-                            {isFree ? 'FREE' : `৳${evt.registrationFee}`}
-                          </span>
+                          {hasDiscount ? (
+                            <div className="flex items-baseline justify-end gap-1.5">
+                              <span className="text-[11px] font-mono line-through text-slate-400">
+                                ৳{formatFeeAmount(originalFee)}
+                              </span>
+                              <span className="text-base font-black text-emerald-600 dark:text-emerald-400 leading-tight">
+                                ৳{formatFeeAmount(finalFee)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="block text-base font-black text-slate-900 dark:text-white leading-tight">
+                              {isFree ? 'FREE' : `৳${formatFeeAmount(originalFee)}`}
+                            </span>
+                          )}
                         </div>
                       </div>
 

@@ -1,12 +1,14 @@
 import React from 'react';
-import { Calendar, Clock, DollarSign, ArrowRight, Building, Sparkles } from 'lucide-react';
+import { Calendar, Clock, ArrowRight, Building, Sparkles } from 'lucide-react';
 import { BackendEvent, Club } from '../../types';
+import { computeMemberFee, formatFeeAmount } from '../../utils/feeDiscount';
 
 interface SimplifiedEventCardProps {
   event: BackendEvent;
   club?: Club | null;
   onClick: () => void;
   matchPercent?: number;
+  isClubMember?: boolean;
 }
 
 export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
@@ -14,10 +16,13 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
   club,
   onClick,
   matchPercent,
+  isClubMember = false,
 }) => {
   const isCompleted = event.status === 'COMPLETED';
-  const feeNumber = Number(event.registrationFee);
-  const isFree = isNaN(feeNumber) || feeNumber === 0;
+  const { originalFee, finalFee, isFree, hasDiscount } = computeMemberFee(
+    event.registrationFee,
+    isClubMember
+  );
 
   return (
     <div
@@ -112,9 +117,23 @@ export const SimplifiedEventCard: React.FC<SimplifiedEventCardProps> = ({
           <span className="text-[10px] font-mono text-slate-400 block leading-none mb-1">
             REGISTRATION FEE
           </span>
-          <span className="font-bold font-mono text-sm text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-indigo-600 dark:from-orange-400 dark:to-indigo-400">
-            {isFree ? 'FREE' : `৳${event.registrationFee}`}
-          </span>
+          {hasDiscount ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-mono line-through text-slate-400">
+                ৳{formatFeeAmount(originalFee)}
+              </span>
+              <span className="font-bold font-mono text-sm text-emerald-600 dark:text-emerald-400">
+                ৳{formatFeeAmount(finalFee)}
+              </span>
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                -10%
+              </span>
+            </div>
+          ) : (
+            <span className="font-bold font-mono text-sm text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-indigo-600 dark:from-orange-400 dark:to-indigo-400">
+              {isFree ? 'FREE' : `৳${formatFeeAmount(originalFee)}`}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1 text-xs font-semibold text-slate-400 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">

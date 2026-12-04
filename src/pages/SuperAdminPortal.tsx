@@ -32,12 +32,13 @@ import {
   Moon,
   BarChart3,
   Menu,
-  ChevronDown
+  ChevronDown,
+  Send
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
-import { Club, BackendEvent, EventStatus, UserWithDetails, SuperAdminAnalyticsData } from '../types';
+import { Club, BackendEvent, EventStatus, UserWithDetails, SuperAdminAnalyticsData, ClubMembershipRecord } from '../types';
 import { Modal } from '../components/common/Modal';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { ExecutiveKpiStrip, SuperAdminAnalytics } from '../components/analytics/SuperAdminAnalytics';
@@ -87,9 +88,13 @@ export const SuperAdminPortal: React.FC = () => {
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
   const [eventStatusFilter, setEventStatusFilter] = useState<'ALL' | EventStatus>('ALL');
 
-  // Selected Club Details View & Club Events Status Filter
+  // Selected Club Details View & Club Events Status Filter / Members Option
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const [clubEventsFilter, setClubEventsFilter] = useState<'ALL' | EventStatus>('ALL');
+  const [selectedClubViewTab, setSelectedClubViewTab] = useState<'events' | 'members'>('events');
+  const [selectedClubMembers, setSelectedClubMembers] = useState<ClubMembershipRecord[]>([]);
+  const [loadingClubMembers, setLoadingClubMembers] = useState(false);
+  const [clubMemberSearchQuery, setClubMemberSearchQuery] = useState('');
 
   // Create Club Modal state (Requirement 1: Admin assign field during create)
   const [isCreateClubOpen, setIsCreateClubOpen] = useState(false);
@@ -121,6 +126,18 @@ export const SuperAdminPortal: React.FC = () => {
   const [isAssignAdminOpen, setIsAssignAdminOpen] = useState(false);
   const [adminEmailInput, setAdminEmailInput] = useState('');
   const [assignSuccess, setAssignSuccess] = useState<string | null>(null);
+
+  // Send Mail to Club Admin Modal state
+  const [isMailAdminOpen, setIsMailAdminOpen] = useState(false);
+  const [mailTarget, setMailTarget] = useState<{
+    email: string;
+    adminName?: string;
+    clubName?: string;
+  } | null>(null);
+  const [mailSubject, setMailSubject] = useState('');
+  const [mailBody, setMailBody] = useState('');
+  const [mailSending, setMailSending] = useState(false);
+  const [mailError, setMailError] = useState<string | null>(null);
 
   // Student details modal state (Requirement 1: Click student name to view modal)
   const [selectedStudentForModal, setSelectedStudentForModal] = useState<UserWithDetails | null>(null);
@@ -182,6 +199,32 @@ export const SuperAdminPortal: React.FC = () => {
       }
     }
   }, [paramClubId, clubs]);
+
+  useEffect(() => {
+    if (!selectedClub) {
+      setSelectedClubMembers([]);
+      return;
+    }
+    setSelectedClubViewTab('events');
+    setClubMemberSearchQuery('');
+    let cancelled = false;
+    setLoadingClubMembers(true);
+    api
+      .getClubMembers(selectedClub.id)
+      .then((data) => {
+        if (!cancelled) setSelectedClubMembers(data);
+      })
+      .catch((err) => {
+        console.error('Failed to load club members:', err);
+        if (!cancelled) setSelectedClubMembers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingClubMembers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClub?.id]);
 
   useEffect(() => {
     document.title = superAdmin
@@ -563,6 +606,52 @@ export const SuperAdminPortal: React.FC = () => {
       alert(msg);
     } finally {
       setFormSubmitting(false);
+    }
+  };
+
+  // Open Mail Admin Modal
+  const handleOpenMailModal = (target: { email?: string | null; adminName?: string; clubName?: string }) => {
+    const cleanEmail = target.email?.trim() || '';
+    if (!cleanEmail) {
+      alert('No administrator email is assigned to this club yet.');
+      return;
+    }
+    const matchedAdmin = adminsList.find((a) => a.email.toLowerCase() === cleanEmail.toLowerCase());
+    setMailTarget({
+      email: cleanEmail,
+      adminName: target.adminName || matchedAdmin?.name,
+      clubName: target.clubName,
+    });
+    setMailSubject('');
+    setMailBody('');
+    setMailError(null);
+    setIsMailAdminOpen(true);
+  };
+
+  const handleSendMailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mailTarget?.email || !mailSubject.trim() || !mailBody.trim()) {
+      setMailError('Subject and message body are required.');
+      return;
+    }
+
+    setMailSending(true);
+    setMailError(null);
+    try {
+      await api.sendAdminEmail({
+        recipientEmail: mailTarget.email,
+        subject: mailSubject.trim(),
+        body: mailBody.trim(),
+        clubName: mailTarget.clubName,
+        adminName: mailTarget.adminName,
+      });
+      setIsMailAdminOpen(false);
+      setActionMessage(`Email sent successfully to ${mailTarget.email}`);
+      setTimeout(() => setActionMessage(null), 4000);
+    } catch (err: unknown) {
+      setMailError(err instanceof Error ? err.message : 'Failed to send email');
+    } finally {
+      setMailSending(false);
     }
   };
 
@@ -1075,6 +1164,22 @@ export const SuperAdminPortal: React.FC = () => {
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Assign Admin</span>
                     </button>
+                    {selectedClub.admin && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleOpenMailModal({
+                            email: selectedClub.admin,
+                            clubName: selectedClub.name,
+                          })
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+                        title={`Send email to ${selectedClub.admin}`}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Send Mail</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDeleteClub(selectedClub.id)}
@@ -1095,8 +1200,159 @@ export const SuperAdminPortal: React.FC = () => {
                 isDarkMode={isDarkMode}
               />
 
-              {/* Club Events with Status Filters (ALL, DRAFT, PUBLISHED, COMPLETED, CANCELLED) */}
-              {(() => {
+              {/* Option Switcher inside Selected Club: Events vs Members */}
+              <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 w-fit shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => setSelectedClubViewTab('events')}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                    selectedClubViewTab === 'events'
+                      ? 'bg-gradient-to-r from-orange-600 to-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Events</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      selectedClubViewTab === 'events' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-zinc-800'
+                    }`}
+                  >
+                    {clubSpecificEvents.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedClubViewTab('members')}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                    selectedClubViewTab === 'members'
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Members</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                      selectedClubViewTab === 'members' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-zinc-800'
+                    }`}
+                  >
+                    {selectedClubMembers.length}
+                  </span>
+                </button>
+              </div>
+
+              {selectedClubViewTab === 'members' ? (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold flex items-center gap-2">
+                        <Users className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Members of {selectedClub.name}</span>
+                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60">
+                          {selectedClubMembers.length}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono">
+                        Students joined to this club automatically receive a 10% discount on its paid events.
+                      </p>
+                    </div>
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Search club members..."
+                        value={clubMemberSearchQuery}
+                        onChange={(e) => setClubMemberSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-[#121217] border border-slate-200 dark:border-zinc-800 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                      />
+                    </div>
+                  </div>
+
+                  {loadingClubMembers ? (
+                    <LoadingSpinner message="Loading club members..." />
+                  ) : (() => {
+                    const filteredMembers = selectedClubMembers.filter((m) => {
+                      const q = clubMemberSearchQuery.toLowerCase();
+                      if (!q) return true;
+                      return (
+                        m.user?.name?.toLowerCase().includes(q) ||
+                        m.user?.email?.toLowerCase().includes(q) ||
+                        m.user?.studentId?.toLowerCase().includes(q) ||
+                        m.user?.department?.toLowerCase().includes(q)
+                      );
+                    });
+
+                    if (filteredMembers.length === 0) {
+                      return (
+                        <div className="p-10 text-center bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs text-slate-400">
+                          {selectedClubMembers.length === 0
+                            ? 'No students have joined this club as members yet.'
+                            : 'No members match your search filter.'}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="bg-white/90 dark:bg-[#121217]/90 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 overflow-hidden shadow-sm">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 text-[11px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-semibold">
+                                <th className="py-3 px-4">Student</th>
+                                <th className="py-3 px-4">Student ID</th>
+                                <th className="py-3 px-4">Department</th>
+                                <th className="py-3 px-4">Contact</th>
+                                <th className="py-3 px-4">Joined On</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/70 text-xs">
+                              {filteredMembers.map((member) => (
+                                <tr key={member.id} className="hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition-colors">
+                                  <td className="py-3 px-4">
+                                    <div className="font-semibold text-slate-900 dark:text-zinc-100">
+                                      {member.user?.name || 'Unknown Student'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                      <Mail className="w-3 h-3" />
+                                      <span>{member.user?.email || '—'}</span>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300">
+                                    {member.user?.studentId || '—'}
+                                  </td>
+                                  <td className="py-3 px-4 text-slate-600 dark:text-zinc-300">
+                                    <div>{member.user?.department || '—'}</div>
+                                    {member.user?.preference?.graduationYear && (
+                                      <div className="text-[10px] text-slate-400 font-mono">Batch {member.user.preference.graduationYear}</div>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-slate-600 dark:text-zinc-400 font-mono">
+                                    {member.user?.phone ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <Phone className="w-3 h-3" />
+                                        {member.user.phone}
+                                      </span>
+                                    ) : (
+                                      '—'
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 font-mono text-slate-500 dark:text-zinc-400">
+                                    {new Date(member.joinedAt).toLocaleDateString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              ) : (
+                /* Club Events with Status Filters (ALL, DRAFT, PUBLISHED, COMPLETED, CANCELLED) */
+                (() => {
                 const clubAllEvents = clubSpecificEvents;
                 const cDraft = clubAllEvents.filter((e) => e.status === 'DRAFT').length;
                 const cPublished = clubAllEvents.filter((e) => e.status === 'PUBLISHED').length;
@@ -1175,7 +1431,8 @@ export const SuperAdminPortal: React.FC = () => {
                     )}
                   </div>
                 );
-              })()}
+              })()
+              )}
             </div>
           )}
         </div>
@@ -1502,6 +1759,21 @@ export const SuperAdminPortal: React.FC = () => {
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenMailModal({
+                                    email: adm.email,
+                                    adminName: adm.name,
+                                    clubName: affiliatedClub?.name,
+                                  })
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 dark:bg-indigo-950/40 dark:hover:bg-indigo-600 text-indigo-700 hover:text-white dark:text-indigo-300 font-medium text-[11px] inline-flex items-center gap-1.5 transition-colors border border-indigo-200 dark:border-indigo-800"
+                                title={`Send email to ${adm.email}`}
+                              >
+                                <Mail className="w-3.5 h-3.5" />
+                                <span>Mail</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setSelectedStudentForModal(adm)}
@@ -1978,6 +2250,92 @@ export const SuperAdminPortal: React.FC = () => {
           </div>
           );
         })()}
+      </Modal>
+
+      {/* ============================================================== */}
+      {/* SEND EMAIL TO CLUB ADMIN MODAL                                 */}
+      {/* ============================================================== */}
+      <Modal
+        isOpen={isMailAdminOpen}
+        onClose={() => setIsMailAdminOpen(false)}
+        title="Send Email to Club Admin"
+        subtitle={mailTarget ? `Sending official message to ${mailTarget.clubName || 'Club Administrator'}` : ''}
+        maxWidth="lg"
+      >
+        <form onSubmit={handleSendMailSubmit} className="space-y-4">
+          {mailTarget && (
+            <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-slate-500 dark:text-zinc-400">TO:</span>
+                <span className="font-bold text-slate-900 dark:text-zinc-100">
+                  {mailTarget.adminName ? `${mailTarget.adminName} (${mailTarget.email})` : mailTarget.email}
+                </span>
+              </div>
+              {mailTarget.clubName && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-slate-500 dark:text-zinc-400">CLUB:</span>
+                  <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                    {mailTarget.clubName}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {mailError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{mailError}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-mono font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              SUBJECT
+            </label>
+            <input
+              type="text"
+              required
+              value={mailSubject}
+              onChange={(e) => setMailSubject(e.target.value)}
+              placeholder="e.g. Regarding Upcoming Event Approval / Club Update"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500/40 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-semibold text-slate-700 dark:text-zinc-300 mb-1.5">
+              MESSAGE BODY
+            </label>
+            <textarea
+              required
+              rows={6}
+              value={mailBody}
+              onChange={(e) => setMailBody(e.target.value)}
+              placeholder="Write your official message to the club administrator..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 focus:ring-2 focus:ring-indigo-500/40 outline-none resize-y"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={mailSending}
+              onClick={() => setIsMailAdminOpen(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={mailSending}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-indigo-600 hover:from-orange-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 disabled:opacity-50 transition-all"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{mailSending ? 'Sending...' : 'Send Email'}</span>
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

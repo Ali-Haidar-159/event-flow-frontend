@@ -205,9 +205,21 @@ export const AVAILABLE_INTERESTS = [
   'Development Studies & Public Policy'
 ];
 
+export interface ClubMembershipRecord {
+  id: string;
+  userId: string;
+  clubId: string;
+  joinedAt: string;
+  club?: Club;
+  user?: UserWithDetails;
+}
+
 export interface EventRegistrationResult {
   registrationId: string;
   amount: number;
+  originalFee?: number;
+  discountApplied?: boolean;
+  discountPercent?: number;
   paymentStatus: string;
   paymentId?: string;
   eventId?: string;
@@ -260,6 +272,8 @@ export interface AttendanceResult {
   venue?: string;
   markedAt: string;
   status: string;
+  alreadyMarked?: boolean;
+  certificateSent?: boolean;
 }
 
 export interface StudentRegistrationRecord {
@@ -283,6 +297,23 @@ export interface StudentRegistrationRecord {
     status?: string;
     scannedAt?: string;
   } | null;
+  isAttended: boolean;
+  attendedAt?: string | null;
+  attendanceStatus: 'PRESENT' | 'ATTENDED' | 'NOT_ATTENDED' | string;
+}
+
+export interface EventRegistrantRecord {
+  id: string;
+  registrationId: string;
+  userId: string;
+  eventId: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | string;
+  ticketId: string;
+  createdAt: string;
+  user?: UserWithDetails | null;
+  paymentAmount?: number;
+  paymentStatus?: string;
+  transactionId?: string | null;
   isAttended: boolean;
   attendedAt?: string | null;
   attendanceStatus: 'PRESENT' | 'ATTENDED' | 'NOT_ATTENDED' | string;
